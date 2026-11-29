@@ -198,7 +198,7 @@ object PhoneBridge {
                 put("protocolVersion", params["protocolVersion"] ?: JsonPrimitive("2025-03-26"))
                 putJsonObject("capabilities") { putJsonObject("tools") { put("listChanged", false) } }
                 putJsonObject("serverInfo") { put("name", "opencode-mobile-phone"); put("version", "1.0") }
-                put("instructions", "Tools that act on the user's Android phone, which also runs this OpenCode server. Use them when the user asks for something on the phone itself: reminders, alarms, notifications, the clipboard, photos, location, saving files to Downloads, opening links or previewing a site. To operate the phone's screen like a person (open apps, tap, type, scroll, go back/home) use the screen_* tools, open_app and phone_press: call screen_read first, act, then screen_read again to check the result. If the screen may be off, call wake_screen first. The terminal command `phone` (wireless debugging, adb) also controls the phone from the shell: `phone shell input tap X Y`, `phone shell am start -n pkg/.Activity`, `phone shell pm grant PKG PERMISSION`, `phone install app.apk`, `phone exec-out screencap -p > /root/pantalla.png`. Use the screen_* tools first and `phone` for what they cannot do (installing apps, granting permissions, system settings) or when the accessibility service is off. If `phone` says it is not connected, ask the user to open Settings > Asistente > Depuracion inalambrica > Conectar.")
+                put("instructions", "Tools that act on the user's Android phone, which also runs this OpenCode server. Use them when the user asks for something on the phone itself: reminders, alarms, notifications, the clipboard, photos, location, saving files to Downloads, opening links or previewing a site.")
             })
             "ping" -> rpcResult(id, JsonObject(emptyMap()))
             "tools/list" -> rpcResult(id, buildJsonObject {
@@ -309,7 +309,7 @@ object PhoneBridge {
                 "The share sheet is open."
             },
             Tool("device_status", "Phone status", "Battery, charging, network, local time and free storage of the phone.", schema()) { status() },
-        ) + app.ocmobile.assistant.A11yTools.tools
+        )
     }
 
     fun enabledTools(): List<Tool> {

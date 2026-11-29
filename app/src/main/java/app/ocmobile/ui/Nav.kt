@@ -34,7 +34,6 @@ sealed interface Route {
     data object OcSettings : Route
     data object Appearance : Route
     data object Voice : Route
-    data object Assistant : Route
     data object SideMenu : Route
     data object PhoneTools : Route
     data object GitHub : Route
@@ -104,7 +103,6 @@ object NavMemory {
         Route.OcSettings,
         Route.Appearance,
         Route.Voice,
-        Route.Assistant,
         Route.SideMenu,
         Route.PhoneTools,
         Route.GitHub,
