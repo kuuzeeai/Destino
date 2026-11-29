@@ -68,6 +68,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.gms.code.scanner)
+    implementation("com.alphacephei:vosk-android:0.3.47")
     implementation(libs.androidx.fragment)
 
     testImplementation(libs.junit)

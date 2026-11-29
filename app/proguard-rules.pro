@@ -8,3 +8,9 @@
 # on a bare "-keep class" (firebase-components 16.1.0 has only that), so SharedPrefManager went
 # unregistered and the scanner crashed with an NPE.
 -keep class * implements com.google.firebase.components.ComponentRegistrar { void <init>(); }
+
+# Asistente de voz (Vosk + JNA)
+-keep class com.sun.jna.** { *; }
+-keep class org.vosk.** { *; }
+-dontwarn java.awt.**
+-dontwarn com.sun.jna.**
