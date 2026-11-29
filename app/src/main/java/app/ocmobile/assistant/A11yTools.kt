@@ -91,6 +91,10 @@ object A11yTools {
                 A11y.screenshot(a.s("save_to") ?: "/root/outbox/pantalla.png")
             },
 
+            PhoneBridge.Tool("wake_screen", "Encender pantalla",
+                "Turn the phone's screen on if it is off and say whether it is locked. Call it first when the screen may be off. It cannot enter a PIN, pattern or fingerprint.",
+                schema()) { A11y.wake() },
+
             PhoneBridge.Tool("wait", "Esperar",
                 "Wait some milliseconds (max 10000), for example while an app loads.",
                 schema(listOf("ms"), "ms" to ("integer" to "Milliseconds"))) { a ->

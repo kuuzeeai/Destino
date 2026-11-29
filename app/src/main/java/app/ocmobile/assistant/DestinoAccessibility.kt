@@ -3,18 +3,21 @@ package app.ocmobile.assistant
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.ocmobile.Graph
 import java.io.FileOutputStream
 import kotlin.coroutines.resume
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
@@ -230,6 +233,24 @@ object A11y {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         s.startActivity(i)
         return "Abriendo $pkg."
+    }
+
+    // ---------- pantalla apagada ----------
+
+    /** Enciende la pantalla si esta apagada y avisa si sigue bloqueada (no puede meter PIN, patron ni huella). */
+    @Suppress("DEPRECATION")
+    suspend fun wake(): String {
+        val s = svc()
+        val pm = s.getSystemService(PowerManager::class.java)
+        if (!pm.isInteractive) {
+            val wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "destino:wake")
+            wl.acquire(5000L)
+            delay(800)
+        }
+        val km = s.getSystemService(KeyguardManager::class.java)
+        return if (km.isKeyguardLocked)
+            "Pantalla encendida pero bloqueada. Si el bloqueo es solo deslizar, usa screen_swipe hacia arriba; con PIN, patron o huella el usuario tiene que desbloquear."
+        else "Pantalla encendida y desbloqueada."
     }
 
     // ---------- captura de pantalla (Android 11+) ----------

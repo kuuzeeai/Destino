@@ -13,6 +13,7 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -51,6 +52,7 @@ class AssistantService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var work: Job? = null
     private var adbOn = false
+    private var cpuLock: PowerManager.WakeLock? = null
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -62,6 +64,8 @@ class AssistantService : Service() {
         else startForeground(NID, n)
         if (work == null) {
             running = true
+            // con la pantalla apagada la CPU sigue despierta para oir la palabra de activacion
+            cpuLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "destino:escucha").also { it.setReferenceCounted(false); it.acquire() }
             IslandOverlay.show(this)
             if (AssistantPrefs.adbAuto) { AdbWireless.start(this); adbOn = true }
             work = scope.launch(Dispatchers.Default) { loop() }
@@ -71,6 +75,7 @@ class AssistantService : Service() {
 
     override fun onDestroy() {
         running = false
+        runCatching { cpuLock?.release() }
         work?.cancel()
         scope.cancel()
         if (adbOn) AdbWireless.stop()
