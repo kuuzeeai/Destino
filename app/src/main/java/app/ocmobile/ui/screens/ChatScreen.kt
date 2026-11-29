@@ -275,20 +275,17 @@ fun ChatScreen(id: String, nav: Nav, onMenu: () -> Unit) {
                             val outcome = app.ocmobile.ui.components.MascotSignals.outcome
                             var reacting by remember { mutableStateOf(false) }
                             LaunchedEffect(outcome) { if (outcome != null && System.currentTimeMillis() - outcome.at < 1000) { reacting = true; kotlinx.coroutines.delay(1800); reacting = false } }
-                            if (!busy && reacting && outcome != null && outcome.sessionId == id && Oc.look.id == "cloud") Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                app.ocmobile.ui.components.CloudOutcomeGlyph(outcome.ok, 32.dp)
-                                Spacer(Modifier.width(10.dp))
-                                Txt(if (outcome.ok) "Done" else "That didn't work", size = 15.sp, color = c.textDim)
+                            // solo el infinito y el texto, como en Destiny: sin mascota ni burbuja.
+                            // Si ya hay pasos, la línea del propio mensaje hace de indicador.
+                            if (busy) {
+                                val lastMsg = chat.messages.lastOrNull()
+                                val waiting = statuses[id] == "retry"
+                                if (waiting || lastMsg == null || lastMsg.info.isUser || lastMsg.parts.isEmpty()) Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    app.ocmobile.ui.components.InfinityLoader(width = 30.dp, color = c.text)
+                                    Spacer(Modifier.width(12.dp))
+                                    Txt(if (waiting) "Waiting for the provider" else "Working", size = 15.sp, color = c.text.copy(alpha = 0.72f))
+                                }
                             }
-                            if (busy) app.ocmobile.ui.components.ThinkingIndicator(
-                                if (statuses[id] == "retry") app.ocmobile.ui.components.Work.Wait else workKind(chat.messages.lastOrNull()),
-                                Modifier.padding(vertical = 4.dp),
-                            )
-                            // while the agent works you can go play with the mascot
-                            if (busy && Oc.look.id == "cloud") Txt(
-                                "Play with cl0udly while you wait ›", size = 13.sp, color = c.textDim,
-                                modifier = Modifier.clip(Oc.round(8.dp)).clickable { nav.push(app.ocmobile.ui.Route.Mascot) }.padding(vertical = 4.dp),
-                            )
                             retries[id]?.let { RetryCard(it, nav, onStop = { scope.launch { runCatching { Graph.api.abort(id, chat.directory) } } }) }
                         }
                     }

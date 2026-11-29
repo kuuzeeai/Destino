@@ -51,10 +51,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          APK="cl0udly-mobile-$TAG.apk"
+          APK="Destino-$TAG.apk"
           cp main.apk "$APK"
           # zipped: beta-4 and older take the first *.apk of a release as the update
-          V7="cl0udly-mobile-$TAG-armv7.apk"
+          V7="Destino-$TAG-armv7.apk"
           cp armv7.apk "$V7" && zip -q "$V7.zip" "$V7"
           NOTES="docs/releases/$TAG.md"
           [ -f "$NOTES" ] || echo "cl0udly $TAG" > "$NOTES"
