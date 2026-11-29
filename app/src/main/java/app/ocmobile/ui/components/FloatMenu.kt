@@ -219,7 +219,7 @@ fun FloatSheet(
             ) {
                 if (title != null) Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp)) {
                     IconBtn(if (onBack != null) app.ocmobile.ui.theme.Ic.Back else app.ocmobile.ui.theme.Ic.Close, onBack ?: { close() }, Modifier.align(Alignment.CenterStart), size = 40.dp)
-                    Txt(title, Modifier.align(Alignment.Center), size = 17.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1)
+                    Txt(title, Modifier.align(Alignment.Center).padding(horizontal = 52.dp), size = 17.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1)
                 } else Spacer(Modifier.height(8.dp))
                 androidx.compose.runtime.CompositionLocalProvider(LocalSheetClose provides { after -> close(after) }) {
                     Column(Modifier.padding(bottom = 6.dp), content = content)

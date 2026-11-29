@@ -470,9 +470,6 @@ private fun SetupStep(icon: String, onIcon: (String) -> Unit) {
     val p = Graph.prefs
     var mode by remember { mutableStateOf(p.colorMode) }
     var haptics by remember { mutableStateOf(p.haptics) }
-    var mascot by remember { mutableStateOf(p.mascotOn) }
-    var persona by remember { mutableStateOf(p.mascotPersona) }
-    var outfits by remember { mutableStateOf(p.mascotOutfit != "off") }
     Scroll {
         StepTitle("Make it yours", "All of this lives in Settings too — change it whenever you like.")
         Txt("Theme", Modifier.padding(horizontal = 24.dp), size = 14.sp, color = c.textDim)
@@ -497,9 +494,6 @@ private fun SetupStep(icon: String, onIcon: (String) -> Unit) {
         Spacer(Modifier.height(18.dp))
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SetupSwitch(Ic.Vibrate, "Vibration", "A light tap when you press things", haptics) { haptics = it; p.haptics = it }
-            SetupSwitch(Ic.Cloud, "cl0udly on the home screen", "The cloud that greets you", mascot) { mascot = it; p.mascotOn = it }
-            SetupSwitch(Ic.Chat, "The assistant is cl0udly", "It knows its name and where it lives; names its real model when asked", persona) { persona = it; p.mascotPersona = it }
-            SetupSwitch(Ic.Sparkle, "Holiday outfits", "Hats, snow and confetti on the right days", outfits) { outfits = it; p.mascotOutfit = if (it) "auto" else "off" }
         }
     }
 }

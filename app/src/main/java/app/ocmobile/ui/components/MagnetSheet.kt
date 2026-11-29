@@ -199,7 +199,7 @@ fun MagnetSheet(
                 if (handle) Box(Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp, bottom = 4.dp).width(40.dp).height(5.dp).clip(CircleShape).background(c.border))
                 if (title != null) Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp)) {
                     IconBtn(if (onBack != null) Ic.Back else Ic.Close, onBack ?: { close() }, Modifier.align(Alignment.CenterStart))
-                    Txt(title, Modifier.align(Alignment.Center), size = 20.sp, weight = FontWeight.Medium)
+                    Txt(title, Modifier.align(Alignment.Center).padding(horizontal = 52.dp), size = 20.sp, weight = FontWeight.Medium, maxLines = 1)
                 }
                 CompositionLocalProvider(LocalSheetClose provides { after -> close(after) }) {
                     Column(Modifier.navigationBarsPadding(), content = content)

@@ -8,7 +8,7 @@ import app.ocmobile.Graph
  * The model is named honestly: the personality is cl0udly, the brains are the selected model via OpenCode.
  */
 object Persona {
-    val on: Boolean get() = Graph.prefs.edition == "cloud" && Graph.prefs.mascotPersona
+    val on: Boolean get() = false
 
     fun instruction(): String? {
         if (!on) return null

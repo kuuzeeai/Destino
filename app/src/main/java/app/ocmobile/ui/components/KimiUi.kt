@@ -430,7 +430,7 @@ fun KimiAddPanel(
                     (androidx.compose.animation.slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 3 * dir } + androidx.compose.animation.fadeIn(tween(200))) togetherWith
                         (androidx.compose.animation.slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 3 * dir } + androidx.compose.animation.fadeOut(tween(140)))
                 }) { pg ->
-                    Column(Modifier.heightIn(max = 620.dp).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                         when (pg) {
                             "perm" -> {
                                 KimiBackRow("Permission") { page = "main" }

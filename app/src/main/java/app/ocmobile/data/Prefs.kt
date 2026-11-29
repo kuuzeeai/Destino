@@ -67,15 +67,33 @@ class Prefs(ctx: Context) {
     var language by str("language", "es")         // system | en | ru: the app's own words
     var accessBannerHidden by bool("access_banner_hidden", false)  // dismissed the hint about background work and notifications
     // the cl0udly mascot: the "cl0udly" tab in settings
-    var mascotOn by bool("mascot_on", true)
-    var mascotHaptics by bool("mascot_haptics", true)
-    var mascotSensors by bool("mascot_sensors", true)        // shake, tilt, upside down
-    var mascotBattery by bool("mascot_battery", true)        // charging and low battery
-    var mascotSleepy by bool("mascot_sleepy", true)          // dozes off if left alone for long
-    var mascotMorning by bool("mascot_morning", true)
-    var mascotSeasonal by bool("mascot_seasonal", true)      // snow, leaves, confetti, sneezes
-    var mascotOutfit by str("mascot_outfit", "auto")        // auto, off or a holiday name
-    var mascotPersona by bool("mascot_persona", true)       // the agent introduces itself as the cl0udly cloud
+    var mascotOn: Boolean
+        get() = false
+        set(_) {}
+    var mascotHaptics: Boolean
+        get() = false
+        set(_) {}
+    var mascotSensors: Boolean
+        get() = false
+        set(_) {}
+    var mascotBattery: Boolean
+        get() = false
+        set(_) {}
+    var mascotSleepy: Boolean
+        get() = false
+        set(_) {}
+    var mascotMorning: Boolean
+        get() = false
+        set(_) {}
+    var mascotSeasonal: Boolean
+        get() = false
+        set(_) {}
+    var mascotOutfit: String
+        get() = "off"
+        set(_) {}
+    var mascotPersona: Boolean
+        get() = false
+        set(_) {}
     var petCount by str("pet_count", "0")             // how many times the mascot was petted
     var lastMorning by str("last_morning", "")         // the day the mascot already did its morning stretch
     var pongBest by str("pong_best", "0")              // best ping-pong rally with the mascot
