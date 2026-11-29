@@ -152,6 +152,7 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                 SettingsRow("Font style", subtitle = if (prefs.fontStyle == "default") "Default" else "System", icon = Ic.FontSize, onClick = { nav.push(Route.Appearance) })
                 SettingsRow("Side menu", subtitle = "Sections and chats it shows", icon = Ic.Menu, onClick = { nav.push(Route.SideMenu) })
                 SettingsRow("Voice", subtitle = app.ocmobile.data.Speech.label() + (if (app.ocmobile.data.FishTts.enabled) " · Fish Audio" else ""), icon = Ic.Waveform, onClick = { nav.push(Route.Voice) })
+                SettingsRow("Asistente", subtitle = "Palabra de activación, isla y depuración inalámbrica", icon = Ic.Phone, onClick = { nav.push(Route.Assistant) })
             }
             Spacer(Modifier.height(16.dp))
             SettingsGroup {

@@ -8,16 +8,11 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
-import android.provider.Settings
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
@@ -51,24 +46,24 @@ class AssistantService : Service() {
         const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip"
         const val MODEL_DIR = "vosk-model-small-es-0.42"
         @Volatile var running = false
-        fun prefs(c: Context) = c.getSharedPreferences("assistant", Context.MODE_PRIVATE)
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var work: Job? = null
-    private var overlay: IslandView? = null
-    private var wm: WindowManager? = null
+    private var adbOn = false
 
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
+        AssistantPrefs.init(this)
         if (i?.action == ACTION_STOP) { stopSelf(); return START_NOT_STICKY }
         val n = note("Iniciando...")
         if (Build.VERSION.SDK_INT >= 30) startForeground(NID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         else startForeground(NID, n)
         if (work == null) {
             running = true
-            showOverlay()
+            IslandOverlay.show(this)
+            if (AssistantPrefs.adbAuto) { AdbWireless.start(this); adbOn = true }
             work = scope.launch(Dispatchers.Default) { loop() }
         }
         return START_STICKY
@@ -78,8 +73,8 @@ class AssistantService : Service() {
         running = false
         work?.cancel()
         scope.cancel()
-        runCatching { overlay?.let { wm?.removeView(it) } }
-        overlay = null
+        if (adbOn) AdbWireless.stop()
+        IslandOverlay.hide()
         VoiceAssistant.face.value = Face.Sleep
         super.onDestroy()
     }
@@ -100,27 +95,6 @@ class AssistantService : Service() {
 
     private fun status(text: String) {
         getSystemService(NotificationManager::class.java).notify(NID, note(text))
-    }
-
-    private fun showOverlay() {
-        if (!Settings.canDrawOverlays(this)) return
-        val p = prefs(this)
-        val d = resources.displayMetrics.density
-        val v = IslandView(this)
-        val lp = WindowManager.LayoutParams(
-            (p.getInt("w", 170) * d).toInt(), (p.getInt("h", 40) * d).toInt(),
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        )
-        lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        lp.y = (p.getInt("y", 8) * d).toInt()
-        v.visibility = View.GONE
-        wm = getSystemService(WindowManager::class.java)
-        runCatching { wm?.addView(v, lp); overlay = v }
-        scope.launch { VoiceAssistant.face.collect { f -> v.face = f; v.visibility = if (f == Face.Sleep) View.GONE else View.VISIBLE } }
-        scope.launch { VoiceAssistant.level.collect { l -> v.level = l } }
     }
 
     private suspend fun fail(msg: String) {
@@ -199,8 +173,7 @@ class AssistantService : Service() {
     }
 
     private suspend fun loop() {
-        val p = prefs(this)
-        val wake = (p.getString("wake", "oye destino") ?: "oye destino").trim().lowercase()
+        val wake = AssistantPrefs.wake.trim().lowercase()
         val dir = try { ensureModel() } catch (e: Exception) { fail("No pude bajar el modelo: " + e.message); return }
         LibVosk.setLogLevel(LogLevel.WARNINGS)
         val model = Model(dir.absolutePath)
@@ -222,7 +195,7 @@ class AssistantService : Service() {
                 if (pcm == null) { VoiceAssistant.face.value = Face.Sleep; continue }
                 rec.stop()
                 VoiceAssistant.face.value = Face.Thinking
-                val key = (p.getString("groq", "") ?: "").trim()
+                val key = AssistantPrefs.groq.trim()
                 var text = ""
                 if (key.isNotEmpty()) text = runCatching { Stt.groq(key, pcm) }.getOrDefault("")
                 if (text.isBlank()) text = runCatching { offline(model, pcm) }.getOrDefault("")
