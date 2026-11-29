@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">Destino</string>
-    <string name="isla_descripcion">Dibuja la isla de Destino (los ojos) junto a la cámara. Por ahora no lee ni toca la pantalla.</string>
 </resources>

@@ -24,8 +24,6 @@ Current version: **v0.0.1 beta-4**. Android 8+, arm64. Unofficial client.
 
 **Phone tools.** The app exposes an MCP server to the agent, so it can show notifications, set reminders and alarms, read and fill the clipboard, take a photo, get your location, save files to Downloads and share them. Each tool can be switched off. Sites the agent builds open in a live preview inside the app.
 
-**Island.** Settings → Isla de Destino. Animated eyes next to the camera (an accessibility overlay that only draws, it does not read or touch the screen) and a voice assistant: say "Destino" and your request, and the app's own agent answers out loud. The wake word is recognised offline with Vosk (the ~40 MB Spanish model is downloaded the first time you turn listening on). Speech-to-text uses Vosk on the phone, or Groq if you add a key. The reply is spoken with Fish Audio if it is on for calls, otherwise with Android's voice. Controlling the phone from voice comes later, as phone tools.
-
 **Usage.** A ring in the top bar shows the 5-hour, weekly and monthly limits you set, and what fills the context window (system prompt, tools, MCP, skills, memory, messages). The composer can show an estimated cost before you send.
 
 **Interrupted tasks.** If Android kills the server in the middle of a task, the chat offers Continue or Cancel when you come back. Progress can also be shown on the lock screen, with Allow and Deny buttons for permission requests.

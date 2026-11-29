@@ -343,7 +343,6 @@ private fun RouteContent(r: Route, nav: Nav, open: () -> Unit) {
         Route.Voice -> app.ocmobile.ui.screens.VoiceScreen(nav)
         Route.SideMenu -> app.ocmobile.ui.screens.SideMenuScreen(nav)
         Route.PhoneTools -> app.ocmobile.ui.screens.PhoneToolsScreen(nav)
-        Route.Isla -> app.ocmobile.ui.screens.IslaScreen(nav)
         Route.GitHub -> app.ocmobile.ui.screens.GitHubScreen(nav)
         Route.Backup -> app.ocmobile.ui.screens.BackupScreen(nav)
         Route.Team -> app.ocmobile.ui.screens.TeamScreen(nav)
