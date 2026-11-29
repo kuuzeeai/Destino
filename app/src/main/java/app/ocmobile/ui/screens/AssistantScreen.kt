@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import app.ocmobile.assistant.AdbWireless
 import app.ocmobile.assistant.AssistantPrefs
 import app.ocmobile.assistant.AssistantService
+import app.ocmobile.assistant.DestinoAccessibility
 import app.ocmobile.assistant.IslandOverlay
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
@@ -78,6 +79,9 @@ fun AssistantScreen(nav: Nav) {
     var stroke by remember { mutableIntStateOf(AssistantPrefs.stroke) }
     var spread by remember { mutableIntStateOf(AssistantPrefs.spread) }
     var auto by remember { mutableStateOf(AssistantPrefs.adbAuto) }
+    var camAuto by remember { mutableStateOf(AssistantPrefs.auto) }
+    var fx by remember { mutableIntStateOf(AssistantPrefs.fx) }
+    var fy by remember { mutableIntStateOf(AssistantPrefs.fy) }
     val adb by AdbWireless.state.collectAsState()
 
     DisposableEffect(Unit) {
@@ -87,6 +91,7 @@ fun AssistantScreen(nav: Nav) {
 
     val micOk = remember(rev) { ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED }
     val overlayOk = remember(rev) { Settings.canDrawOverlays(ctx) }
+    val a11yOk = remember(rev) { DestinoAccessibility.instance != null }
     val battOk = remember(rev) { runCatching { ctx.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName) }.getOrDefault(false) }
     val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { rev++ }
     fun openOverlayPerm() { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + ctx.packageName))) }
@@ -117,10 +122,24 @@ fun AssistantScreen(nav: Nav) {
                 )
             }
 
+            SectionLabel("Control del teléfono")
+            SettingsGroup {
+                SettingsRow(
+                    "Accesibilidad", icon = Ic.Shield, chevron = !a11yOk,
+                    subtitle = if (a11yOk) "Activa: el asistente puede abrir apps, tocar, deslizar y escribir, y la isla sale de la cámara"
+                    else "Toca para activarla: busca Destino en Apps instaladas y enciéndela",
+                    onClick = { if (!a11yOk) runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+                )
+            }
+            if (!a11yOk) Txt(
+                "Si Android dice “Ajuste restringido”: Ajustes > Apps > Destino > menú de tres puntos > Permitir ajustes restringidos, y vuelve a intentarlo.",
+                Modifier.padding(horizontal = 20.dp, vertical = 8.dp), size = 13.sp, color = c.textDim, lineHeight = 19.sp,
+            )
+
             SectionLabel("Permisos")
             SettingsGroup {
                 SettingsRow("Micrófono", subtitle = if (micOk) "Listo" else "Toca para permitir", icon = Ic.Shield, chevron = !micOk, onClick = { if (!micOk) askMic.launch(Manifest.permission.RECORD_AUDIO) })
-                SettingsRow("Mostrar sobre otras apps", subtitle = if (overlayOk) "Listo" else "Toca para permitir (los ojitos)", icon = Ic.Shield, chevron = !overlayOk, onClick = { if (!overlayOk) openOverlayPerm() })
+                SettingsRow("Mostrar sobre otras apps", subtitle = if (overlayOk) "Listo" else if (a11yOk) "No hace falta: la isla usa Accesibilidad" else "Toca para permitir (los ojitos)", icon = Ic.Shield, chevron = !overlayOk && !a11yOk, onClick = { if (!overlayOk && !a11yOk) openOverlayPerm() })
                 SettingsRow("Sin ahorro de batería", subtitle = if (battOk) "Listo" else "Toca para permitir (que no se duerma)", icon = Ic.Shield, chevron = !battOk, onClick = {
                     if (!battOk) runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName))) }
                 })
@@ -138,8 +157,18 @@ fun AssistantScreen(nav: Nav) {
                         }
                     },
                 )
-                AsstSlider("Altura (distancia desde arriba)", y, 0..80, " dp") { y = it; AssistantPrefs.y = it; live() }
-                AsstSlider("Posición horizontal", x, -120..120, " dp") { x = it; AssistantPrefs.x = it; live() }
+                SettingsRow(
+                    "Alinear con la cámara", icon = Ic.Phone,
+                    subtitle = "La isla se abre justo desde el hueco de la cámara frontal",
+                    trailing = { OcSwitch(camAuto) { camAuto = it; AssistantPrefs.auto = it; live() } },
+                )
+                if (camAuto) {
+                    AsstSlider("Ajuste fino vertical", fy, -30..30, " dp") { fy = it; AssistantPrefs.fy = it; live() }
+                    AsstSlider("Ajuste fino horizontal", fx, -60..60, " dp") { fx = it; AssistantPrefs.fx = it; live() }
+                } else {
+                    AsstSlider("Altura (distancia desde arriba)", y, 0..80, " dp") { y = it; AssistantPrefs.y = it; live() }
+                    AsstSlider("Posición horizontal", x, -120..120, " dp") { x = it; AssistantPrefs.x = it; live() }
+                }
                 AsstSlider("Ancho", w, 80..320, " dp") { w = it; AssistantPrefs.w = it; live() }
                 AsstSlider("Alto (largo)", h, 20..90, " dp") { h = it; AssistantPrefs.h = it; live() }
                 AsstSlider("Tamaño de los ojos", eye, 50..180, " %") { eye = it; AssistantPrefs.eye = it; live() }
@@ -149,6 +178,7 @@ fun AssistantScreen(nav: Nav) {
                     AssistantPrefs.resetIsland()
                     y = AssistantPrefs.y; x = AssistantPrefs.x; w = AssistantPrefs.w; h = AssistantPrefs.h
                     eye = AssistantPrefs.eye; stroke = AssistantPrefs.stroke; spread = AssistantPrefs.spread
+                    camAuto = AssistantPrefs.auto; fx = AssistantPrefs.fx; fy = AssistantPrefs.fy
                     live()
                 })
             }
@@ -160,6 +190,11 @@ fun AssistantScreen(nav: Nav) {
                     "Conectar", icon = Ic.Phone, chevron = true,
                     subtitle = "Te lleva a Opciones de desarrollador; el código lo escribes en la notificación",
                     onClick = { scope.launch { AdbWireless.begin(ctx) } },
+                )
+                SettingsRow(
+                    "Conectar a mano (puerto)", icon = Ic.Terminal, chevron = true,
+                    subtitle = "Después de vincular, escribe el puerto que sale en Depuración inalámbrica junto a la dirección IP",
+                    onClick = { dialog = "port" },
                 )
                 SettingsRow("Probar conexión", icon = Ic.Terminal, chevron = true, onClick = { scope.launch { AdbWireless.connect() } })
                 SettingsRow(
@@ -178,6 +213,11 @@ fun AssistantScreen(nav: Nav) {
     when (dialog) {
         "wake" -> AsstTextDialog("Palabra de activación", wake, "oye destino") { r -> if (r != null) { AssistantPrefs.wake = r; wake = AssistantPrefs.wake }; dialog = null }
         "groq" -> AsstTextDialog("Clave de Groq", groq, "gsk_...") { r -> if (r != null) { AssistantPrefs.groq = r; groq = AssistantPrefs.groq }; dialog = null }
+        "port" -> AsstTextDialog("Puerto de conexión", "", "ej. 38245") { r ->
+            val p = r?.filter { it.isDigit() }?.toIntOrNull()
+            if (p != null) AdbWireless.connectManualAsync(p)
+            dialog = null
+        }
     }
 }
 

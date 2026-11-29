@@ -24,7 +24,12 @@ object AssistantPrefs {
     var stroke: Int get() = sp.getInt("stroke", 100); set(v) { sp.edit().putInt("stroke", v).apply() }
     var spread: Int get() = sp.getInt("spread", 60); set(v) { sp.edit().putInt("spread", v).apply() }
 
+    // alinear sola con la camara (por defecto si); fx/fy son ajustes finos en dp
+    var auto: Boolean get() = sp.getBoolean("islaAuto", true); set(v) { sp.edit().putBoolean("islaAuto", v).apply() }
+    var fx: Int get() = sp.getInt("fx", 0); set(v) { sp.edit().putInt("fx", v).apply() }
+    var fy: Int get() = sp.getInt("fy", 0); set(v) { sp.edit().putInt("fy", v).apply() }
+
     var adbAuto: Boolean get() = sp.getBoolean("adbAuto", true); set(v) { sp.edit().putBoolean("adbAuto", v).apply() }
 
-    fun resetIsland() { sp.edit().putInt("y", 8).putInt("x", 0).putInt("w", 170).putInt("h", 40).putInt("eye", 100).putInt("stroke", 100).putInt("spread", 60).apply() }
+    fun resetIsland() { sp.edit().putInt("y", 8).putInt("x", 0).putInt("w", 170).putInt("h", 40).putInt("eye", 100).putInt("stroke", 100).putInt("spread", 60).putInt("fx", 0).putInt("fy", 0).putBoolean("islaAuto", true).apply() }
 }

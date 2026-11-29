@@ -21,6 +21,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Depuracion inalambrica del propio telefono, usando el adb de Ubuntu (proot).
@@ -139,7 +140,8 @@ exec adb -s 127.0.0.1:§P "§@"
         start(c); refsKeep()
         if (!ensureAdb()) { state.value = State("No pude instalar adb. Revisa internet y que el servidor de Destino este encendido."); return }
         writeHelper()
-        if (connectPort != 0 && connect()) return
+        state.value = State("Probando si ya esta vinculado...", busy = true)
+        if (connect()) return
         waitingPair = true
         state.value = State("En Opciones de desarrollador abre Depuracion inalambrica y toca Vincular dispositivo con codigo", busy = true)
         runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -148,11 +150,17 @@ exec adb -s 127.0.0.1:§P "§@"
 
     private fun refsKeep() {}
 
-    suspend fun pair(rawCode: String) {
-        val code = rawCode.filter { it.isDigit() }.take(6)
-        val port = pairPort
-        if (code.length != 6) { state.value = State("El codigo tiene 6 digitos"); return }
-        if (port == 0) { state.value = State("No veo la ventana de vinculacion. Toca Vincular dispositivo con codigo y reintenta"); return }
+    /** Acepta los 6 digitos solos, o "puerto codigo" (ej. 42311 123456) si no se vio la ventana de vinculacion. */
+    suspend fun pair(raw: String) {
+        val digits = raw.filter { it.isDigit() }
+        val nums = Regex("\\d+").findAll(raw).map { it.value }.toList()
+        var port = pairPort
+        val code: String
+        if (digits.length == 6) code = digits
+        else if (nums.size >= 2) { port = nums[0].toIntOrNull() ?: 0; code = nums[1].take(6) }
+        else code = digits.take(6)
+        if (code.length != 6) { state.value = State("El codigo tiene 6 digitos. Si no conecta, escribe: puerto codigo (ej. 42311 123456)"); return }
+        if (port == 0) { state.value = State("No veo la ventana de vinculacion. Escribe: puerto codigo (ej. 42311 123456)"); return }
         state.value = State("Vinculando...", busy = true)
         val out = StringBuilder()
         Graph.runtime.runGuest(listOf("/bin/bash", "-lc", "adb pair 127.0.0.1:$port $code"), timeoutSec = 60) { out.appendLine(it) }
@@ -161,32 +169,95 @@ exec adb -s 127.0.0.1:§P "§@"
             return
         }
         waitingPair = false
-        repeat(20) { if (connectPort == 0) delay(500) }
+        // el puerto de CONEXION es otro distinto al de vinculacion: se espera a que aparezca o se busca solo
+        state.value = State("Vinculado. Buscando el puerto de conexion...", busy = true)
+        repeat(10) { if (connectPort == 0) delay(500) }
         connect()
     }
 
-    suspend fun connect(): Boolean {
-        val p = connectPort
-        if (p == 0) { state.value = State("Esperando la Depuracion inalambrica (activala en Opciones de desarrollador)"); return false }
+    /** Conecta. Si no se sabe el puerto (o ya cambio) lo busca solo; tambien se puede dar a mano (manualPort). */
+    suspend fun connect(manualPort: Int = 0): Boolean {
         if (!busy.compareAndSet(false, true)) return state.value.connected
         try {
-            writePort(p)
-            val out = StringBuilder()
-            Graph.runtime.runGuest(
-                listOf("/bin/bash", "-lc", "adb connect 127.0.0.1:$p >/dev/null 2>&1; adb -s 127.0.0.1:$p shell echo adb_ok"),
-                timeoutSec = 40
-            ) { out.appendLine(it) }
-            val ok = out.contains("adb_ok")
-            state.value = when {
-                ok -> State("Conectado (puerto $p)", connected = true)
-                out.contains("not found") -> State("Falta instalar adb: toca Conectar")
-                else -> State("Sin vincular o sin permiso: toca Conectar")
-            }
-            return ok
+            val known = if (manualPort != 0) manualPort else connectPort
+            state.value = State("Conectando...", busy = true)
+            if (known != 0 && tryConnect(known)) return true
+            if (manualPort != 0) { state.value = State(failText()); return false }
+            state.value = State("Buscando el puerto de la Depuracion inalambrica...", busy = true)
+            val found = scanConnectPort()
+            if (found != 0 && found != known && tryConnect(found)) return true
+            state.value = if (found == 0 && known == 0)
+                State("No encuentro la Depuracion inalambrica. Activala en Opciones de desarrollador o usa Conectar a mano")
+            else State(failText())
+            return false
         } finally { busy.set(false) }
     }
 
+    @Volatile private var lastOut = ""
+
+    private fun failText(): String = when {
+        lastOut.contains("not found") -> "Falta instalar adb: toca Conectar"
+        lastOut.contains("unauthorized") || lastOut.contains("failed to authenticate") -> "El telefono no confia: vuelve a vincular con el codigo"
+        else -> "No conecta. Si es la primera vez, vincula con el codigo; si ya lo hiciste, usa Conectar a mano con el puerto de la pantalla"
+    }
+
+    private suspend fun tryConnect(p: Int): Boolean {
+        writePort(p)
+        val out = StringBuilder()
+        Graph.runtime.runGuest(
+            listOf("/bin/bash", "-lc", "adb connect 127.0.0.1:$p >/dev/null 2>&1; adb -s 127.0.0.1:$p shell echo adb_ok"),
+            timeoutSec = 40
+        ) { out.appendLine(it) }
+        lastOut = out.toString()
+        val ok = lastOut.contains("adb_ok")
+        if (ok) { connectPort = p; state.value = State("Conectado (puerto $p)", connected = true) }
+        return ok
+    }
+
+    /** Un puerto con adb "TLS" responde STLS cuando le mandas el saludo de adb (CNXN). Asi se distingue de otras apps. */
+    private fun probe(port: Int): Boolean {
+        return try {
+            java.net.Socket().use { sock ->
+                sock.connect(java.net.InetSocketAddress("127.0.0.1", port), 200)
+                sock.soTimeout = 700
+                val data = "host::\u0000".toByteArray()
+                val cmd = 0x4e584e43 // "CNXN"
+                val h = java.nio.ByteBuffer.allocate(24).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                h.putInt(cmd); h.putInt(0x01000001); h.putInt(4096); h.putInt(data.size); h.putInt(0); h.putInt(cmd.inv())
+                val o = sock.getOutputStream()
+                o.write(h.array()); o.write(data); o.flush()
+                val r = ByteArray(4)
+                var n = 0
+                while (n < 4) { val k = sock.getInputStream().read(r, n, 4 - n); if (k < 0) break; n += k }
+                n == 4 && String(r) == "STLS"
+            }
+        } catch (e: Exception) { false }
+    }
+
+    private suspend fun scanRange(range: IntRange): Int = withContext(Dispatchers.IO) {
+        val found = java.util.concurrent.atomic.AtomicInteger(0)
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(48)
+        try {
+            val tasks = range.map { port ->
+                java.util.concurrent.Callable<Unit> {
+                    if (found.get() == 0 && port != pairPort && probe(port)) { found.compareAndSet(0, port) }
+                    Unit
+                }
+            }
+            pool.invokeAll(tasks)
+        } finally { pool.shutdownNow() }
+        found.get()
+    }
+
+    /** Busca en este mismo telefono el puerto de conexion de la Depuracion inalambrica (cambia cada vez que se activa). */
+    suspend fun scanConnectPort(): Int {
+        val a = scanRange(30000..50000)
+        if (a != 0) return a
+        return scanRange(1025..29999).takeIf { it != 0 } ?: scanRange(50001..65535)
+    }
+
     fun pairAsync(code: String) { scope.launch { pair(code) } }
+    fun connectManualAsync(port: Int) { scope.launch { connect(port) } }
 }
 
 /** Notificacion con casilla para escribir el codigo de vinculacion. */
@@ -209,7 +280,7 @@ object AdbNotice {
             Notification.Builder(c, CH)
                 .setSmallIcon(android.R.drawable.ic_dialog_info)
                 .setContentTitle("Vincular depuracion inalambrica")
-                .setContentText("Toca Escribir codigo y pon los 6 digitos que ves en pantalla")
+                .setContentText("Toca Escribir codigo y pon los 6 digitos. Si falla: puerto y codigo, ej. 42311 123456")
                 .addAction(act)
                 .build()
         )
