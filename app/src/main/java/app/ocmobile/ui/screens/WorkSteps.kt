@@ -207,7 +207,7 @@ private fun SummaryList(all: List<Part>, onOpen: (Part) -> Unit) {
                     Text(
                         text, color = c.text, fontSize = 17.sp, lineHeight = 24.sp,
                         fontWeight = if (isTool) FontWeight.Medium else FontWeight.Normal,
-                        maxLines = if (isTool) 2 else 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                     )
                     Spacer(Modifier.width(8.dp))
                     if (live) { Spinner(12.dp, color = c.accent, stroke = 1.5.dp); Spacer(Modifier.width(8.dp)) }
