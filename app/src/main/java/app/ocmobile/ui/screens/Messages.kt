@@ -262,7 +262,7 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
         val busyNow = Graph.chats.statuses.collectAsState().value.containsKey(info.sessionID)
         val running = last && info.time.completed == null && busyNow
         segments.forEachIndexed { si, seg ->
-            if (seg.size > 1 || (seg.size == 1 && isStep(seg[0]))) { StepsTimeline(seg, running && si == segments.lastIndex, onImage); return@forEachIndexed }
+            if (seg.size > 1 || (seg.size == 1 && isStep(seg[0]))) { StepsTimeline(seg, running && si == segments.lastIndex, onImage, parts); return@forEachIndexed }
             val p = seg[0]
             when (p.type) {
                 "text" -> if (p.text.isNotBlank()) androidx.compose.runtime.key(p.id) {
