@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +77,9 @@ internal fun StepsTimeline(parts: List<Part>, running: Boolean, onImage: (String
     val c = Oc.c
     var sheet by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<Part?>(null) }
-    val label = app.ocmobile.data.I18n.t(if (running) workingLabel(parts) else stepsSummary(parts))
+    // como en la app de Claude: la línea dice en qué tarea va (la última), no «Pensando»
+    val shown = parts.lastOrNull { isWorkItem(it) && it.isLive() } ?: parts.lastOrNull { isWorkItem(it) }
+    val label = if (shown != null) stepTitle(shown) else app.ocmobile.data.I18n.t("Working")
 
     Row(
         Modifier.heightIn(min = 48.dp).clip(Oc.round(10.dp))
@@ -104,7 +107,7 @@ internal fun StepsTimeline(parts: List<Part>, running: Boolean, onImage: (String
         val d = detail
         OcSheet(
             onDismiss = { sheet = false; detail = null },
-            title = if (d == null) "Summary" else stepLabel(d),
+            title = if (d == null) "Summary" else stepTitle(d),
             onBack = if (d == null) null else ({ detail = null }),
             skipHalf = false,
         ) {
@@ -132,11 +135,26 @@ private fun isWorkItem(p: Part): Boolean = when (p.type) {
 
 private fun fileOf(p: Part): String? = p.raw.obj("state")?.obj("input")?.firstStr("filePath", "path")?.substringAfterLast('/')
 
-/** Qué está haciendo ahora: el paso que corre, o «Working». */
-private fun workingLabel(parts: List<Part>): String {
-    val cur = parts.lastOrNull { it.isLive() } ?: return "Working"
-    return stepLabel(cur)
+/** Primera línea de un texto, sin los ** de los títulos. */
+private fun firstLine(t: String): String =
+    t.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().removePrefix("**").removeSuffix("**").trim().take(90)
+
+/**
+ * Título de un paso como lo muestra Claude: la tarea que el agente describió («Listar contenido de los zips»),
+ * o la primera línea de lo que pensó o dijo. Sin descripción, cae en el nombre corto de siempre.
+ */
+internal fun stepTitle(p: Part): String {
+    val tr = app.ocmobile.data.I18n
+    return when (p.type) {
+        "text" -> firstLine(p.text).ifBlank { tr.t("Message") }
+        "reasoning" -> firstLine(p.text).ifBlank { tr.t(stepLabel(p)) }
+        else -> p.raw.obj("state")?.obj("input")?.firstStr("description")?.let { firstLine(it) }?.takeIf { it.isNotBlank() } ?: tr.t(stepLabel(p))
+    }
 }
+
+/** Lo que dijo o pensó, en una sola frase corrida para la hoja. */
+private fun sayingOf(p: Part): String =
+    p.text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ").replace("**", "").take(220)
 
 /** Nombre corto de un paso, en inglés (la capa de traducción lo pasa a español). Sin código. */
 internal fun stepLabel(p: Part): String {
@@ -157,7 +175,10 @@ internal fun stepLabel(p: Part): String {
     }
 }
 
-/** «Resumen»: puntos unidos por una línea, uno por cada cosa que dijo o hizo el agente. */
+/**
+ * «Resumen», como en Claude: una línea de tiempo vertical. Lo que se pensó o dijo es un punto con su texto
+ * completo; cada herramienta es un cuadrito con su icono y la tarea en negrita.
+ */
 @Composable
 private fun SummaryList(all: List<Part>, onOpen: (Part) -> Unit) {
     val c = Oc.c
@@ -168,23 +189,30 @@ private fun SummaryList(all: List<Part>, onOpen: (Part) -> Unit) {
             val last = i == items.lastIndex
             val live = p.isLive()
             val bad = p.type == "tool" && p.statusOf() == "error"
-            val text = if (p.type == "text") p.text.lineSequence().firstOrNull { it.isNotBlank() }.orEmpty().trim().take(140)
-                else app.ocmobile.data.I18n.t(stepLabel(p))
+            val isTool = p.type == "tool"
+            val text = if (isTool) stepTitle(p) else sayingOf(p)
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clickable { onOpen(p) }, verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(28.dp).fillMaxHeight()) {
+                Box(Modifier.width(40.dp).fillMaxHeight()) {
                     if (items.size > 1) Box(
                         Modifier.align(if (first) Alignment.BottomCenter else if (last) Alignment.TopCenter else Alignment.Center)
                             .width(1.dp).fillMaxHeight(if (first || last) 0.5f else 1f).background(c.border),
                     )
-                    Box(Modifier.align(Alignment.Center).size(9.dp).clip(CircleShape).background(c.textDim))
+                    if (isTool) Box(
+                        Modifier.align(Alignment.Center).size(28.dp).clip(Oc.round(8.dp)).background(c.bg).border(1.dp, c.border, Oc.round(8.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) { Ico(toolIcon(p.raw.str("tool").orEmpty()), tint = c.text, size = 16.dp) }
+                    else Box(Modifier.align(Alignment.Center).size(9.dp).clip(CircleShape).background(c.textDim))
                 }
                 Row(Modifier.weight(1f).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(text, color = c.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                    Text(
+                        text, color = c.text, fontSize = 17.sp, lineHeight = 24.sp,
+                        fontWeight = if (isTool) FontWeight.Medium else FontWeight.Normal,
+                        maxLines = if (isTool) 2 else 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                    )
                     Spacer(Modifier.width(8.dp))
                     if (live) { Spinner(12.dp, color = c.accent, stroke = 1.5.dp); Spacer(Modifier.width(8.dp)) }
                     if (bad) { Ico(Ic.Warning, tint = c.danger, size = 14.dp); Spacer(Modifier.width(8.dp)) }
-                    Ico(Ic.ChevronRight, tint = c.textDim, size = 16.dp)
-                    Spacer(Modifier.width(4.dp))
+                    if (isTool) { Ico(Ic.ChevronRight, tint = c.textDim, size = 16.dp); Spacer(Modifier.width(4.dp)) }
                 }
             }
         }
