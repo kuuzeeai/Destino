@@ -42,9 +42,13 @@ object VoiceAssistant {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            AssistantStatus.set { it.copy(error = "El agente no respondió: " + (e.message ?: e.javaClass.simpleName) + ". ¿Está encendido el servidor de Destino?") }
             face.value = Face.Error; delay(2000); return
         }
-        if (answer.isBlank()) { face.value = Face.Error; delay(1500); return }
+        if (answer.isBlank()) {
+            AssistantStatus.set { it.copy(error = "El agente contestó vacío. Prueba escribirle en un chat para ver si funciona.") }
+            face.value = Face.Error; delay(1500); return
+        }
         face.value = Face.Speaking
         speak(ctx.applicationContext, answer)
         face.value = Face.Happy

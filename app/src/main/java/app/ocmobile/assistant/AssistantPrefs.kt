@@ -31,5 +31,9 @@ object AssistantPrefs {
 
     var adbAuto: Boolean get() = sp.getBoolean("adbAuto", true); set(v) { sp.edit().putBoolean("adbAuto", v).apply() }
 
+    // isla del sistema (Actualizacion en vivo, Android 16+) y ojitos propios sobre la camara: cada uno se apaga solo
+    var live: Boolean get() = sp.getBoolean("live", true); set(v) { sp.edit().putBoolean("live", v).apply() }
+    var eyes: Boolean get() = sp.getBoolean("eyes", true); set(v) { sp.edit().putBoolean("eyes", v).apply() }
+
     fun resetIsland() { sp.edit().putInt("y", 8).putInt("x", 0).putInt("w", 170).putInt("h", 40).putInt("eye", 100).putInt("stroke", 100).putInt("spread", 60).putInt("fx", 0).putInt("fy", 0).putBoolean("islaAuto", true).apply() }
 }

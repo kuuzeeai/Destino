@@ -46,6 +46,7 @@ class AssistantService : Service() {
         const val NID = 4417
         const val MODEL_URL = "https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip"
         const val MODEL_DIR = "vosk-model-small-es-0.42"
+        const val MUTED = "El micrófono manda silencio total: Android lo está bloqueando. Revisa el permiso de Micrófono y “Sin ahorro de batería”."
         @Volatile var running = false
     }
 
@@ -64,9 +65,17 @@ class AssistantService : Service() {
         else startForeground(NID, n)
         if (work == null) {
             running = true
+            AssistantStatus.set { it.copy(stage = "Iniciando...", error = "", mic = 0f) }
             // con la pantalla apagada la CPU sigue despierta para oir la palabra de activacion
             cpuLock = getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "destino:escucha").also { it.setReferenceCounted(false); it.acquire() }
-            IslandOverlay.show(this)
+            if (AssistantPrefs.eyes) IslandOverlay.show(this)
+            // la isla del sistema (Actualizacion en vivo) sigue a las caras: sale al activarse y se va al dormir
+            scope.launch {
+                VoiceAssistant.face.collect { f ->
+                    if (f == Face.Sleep) AssistantLive.hide(applicationContext)
+                    else AssistantLive.show(applicationContext, f, AssistantStatus.info.value.stage)
+                }
+            }
             if (AssistantPrefs.adbAuto) { AdbWireless.start(this); adbOn = true }
             work = scope.launch(Dispatchers.Default) { loop() }
         }
@@ -80,6 +89,8 @@ class AssistantService : Service() {
         scope.cancel()
         if (adbOn) AdbWireless.stop()
         IslandOverlay.hide()
+        AssistantLive.hide(this)
+        AssistantStatus.set { it.copy(stage = "Apagado", mic = 0f) }
         VoiceAssistant.face.value = Face.Sleep
         super.onDestroy()
     }
@@ -99,10 +110,31 @@ class AssistantService : Service() {
     }
 
     private fun status(text: String) {
+        AssistantStatus.set { it.copy(stage = text) }
         getSystemService(NotificationManager::class.java).notify(NID, note(text))
+        val f = VoiceAssistant.face.value
+        if (f != Face.Sleep) AssistantLive.show(applicationContext, f, text)
+    }
+
+    private var zeroMs = 0
+
+    /** Nivel del micro y si capta algo. Si manda ceros mucho rato, Android lo tiene silenciado y se avisa. */
+    private fun meter(rms: Double, peak: Int) {
+        val lvl = (rms / 3000.0).coerceIn(0.0, 1.0).toFloat()
+        val now = System.currentTimeMillis()
+        if (peak == 0) zeroMs += 100 else zeroMs = 0
+        val muted = zeroMs >= 5000
+        AssistantStatus.set {
+            it.copy(
+                mic = lvl,
+                soundAt = if (rms > 500) now else it.soundAt,
+                error = when { muted -> MUTED; it.error == MUTED -> ""; else -> it.error },
+            )
+        }
     }
 
     private suspend fun fail(msg: String) {
+        AssistantStatus.set { it.copy(error = msg) }
         VoiceAssistant.face.value = Face.Error
         status(msg)
         delay(5000)
@@ -179,22 +211,40 @@ class AssistantService : Service() {
 
     private suspend fun loop() {
         val wake = AssistantPrefs.wake.trim().lowercase()
-        val dir = try { ensureModel() } catch (e: Exception) { fail("No pude bajar el modelo: " + e.message); return }
+        val dir = try { ensureModel() } catch (e: Exception) { fail("No pude bajar el modelo de voz (¿hay internet?): " + (e.message ?: e.javaClass.simpleName)); return }
+        status("Cargando el modelo de voz...")
         LibVosk.setLogLevel(LogLevel.WARNINGS)
-        val model = Model(dir.absolutePath)
-        val spotter = Recognizer(model, 16000f, JSONArray(listOf(wake, "[unk]")).toString())
+        val (model, spotter) = try {
+            val m = Model(dir.absolutePath)
+            m to Recognizer(m, 16000f, JSONArray(listOf(wake, "[unk]")).toString())
+        } catch (e: Exception) {
+            runCatching { File(filesDir, "vosk").deleteRecursively() }
+            fail("No pude cargar el modelo de voz (lo borré: se baja de nuevo al activar): " + (e.message ?: e.javaClass.simpleName)); return
+        }
         val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 16000))
-        if (rec.state != AudioRecord.STATE_INITIALIZED) { spotter.close(); model.close(); fail("No pude abrir el microfono"); return }
+        if (rec.state != AudioRecord.STATE_INITIALIZED) { spotter.close(); model.close(); fail("No pude abrir el micrófono (¿otra app lo está usando o falta el permiso?)"); return }
         status("Escuchando. Di: " + wake)
         rec.startRecording()
+        // aviso de "ya te estoy escuchando": un destello de carita feliz en la isla
+        VoiceAssistant.face.value = Face.Happy
+        scope.launch { delay(1500); if (VoiceAssistant.face.value == Face.Happy) VoiceAssistant.face.value = Face.Sleep }
         val buf = ShortArray(1600)
         try {
             while (currentCoroutineContext().isActive) {
                 val n = rec.read(buf, 0, buf.size)
                 if (n <= 0) { delay(20); continue }
+                var sum = 0.0
+                var peak = 0
+                for (i in 0 until n) {
+                    val v = buf[i].toInt()
+                    sum += v.toDouble() * v
+                    if (kotlin.math.abs(v) > peak) peak = kotlin.math.abs(v)
+                }
+                meter(Math.sqrt(sum / n), peak)
                 val hit = if (spotter.acceptWaveForm(buf, n)) spotter.result else spotter.partialResult
                 if (!hit.contains(wake)) continue
+                AssistantStatus.set { it.copy(wakeCount = it.wakeCount + 1) }
                 spotter.reset()
                 val pcm = capture(rec, buf)
                 if (pcm == null) { VoiceAssistant.face.value = Face.Sleep; continue }
@@ -202,12 +252,15 @@ class AssistantService : Service() {
                 VoiceAssistant.face.value = Face.Thinking
                 val key = AssistantPrefs.groq.trim()
                 var text = ""
-                if (key.isNotEmpty()) text = runCatching { Stt.groq(key, pcm) }.getOrDefault("")
+                var groqNote = ""
+                if (key.isNotEmpty()) text = runCatching { Stt.groq(key, pcm) }.getOrElse { groqNote = "Groq falló (" + (it.message ?: "sin respuesta") + "): usé la voz sin internet, que entiende peor."; "" }
                 if (text.isBlank()) text = runCatching { offline(model, pcm) }.getOrDefault("")
                 if (text.isBlank()) {
+                    AssistantStatus.set { it.copy(error = groqNote.ifBlank { "Te oí, pero no entendí la frase. Habla más cerca o pon la clave de Groq." }) }
                     VoiceAssistant.face.value = Face.Error; delay(1200)
                 } else {
-                    status("Tu: " + text.take(60))
+                    AssistantStatus.set { it.copy(heard = text, error = groqNote) }
+                    status("Tú: " + text.take(60))
                     withContext(Dispatchers.Main) { VoiceAssistant.ask(applicationContext, text) }
                 }
                 VoiceAssistant.face.value = Face.Sleep

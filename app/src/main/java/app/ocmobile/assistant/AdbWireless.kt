@@ -84,6 +84,11 @@ exec adb -s 127.0.0.1:§P "§@"
         override fun onServiceFound(serviceInfo: NsdServiceInfo) { resolve(serviceInfo, type, 0) }
         override fun onServiceLost(serviceInfo: NsdServiceInfo) {
             if (type == PAIR) { pairPort = 0; appCtx?.let { AdbNotice.cancel(it) } }
+            else {
+                // la Depuracion inalambrica se apago o se perdio el Wi-Fi: ya no esta conectada
+                connectPort = 0
+                state.value = State("La Depuración inalámbrica se apagó o se perdió el Wi-Fi. Actívala y toca Probar conexión")
+            }
         }
     }
 
@@ -212,6 +217,18 @@ exec adb -s 127.0.0.1:§P "§@"
         val ok = lastOut.contains("adb_ok")
         if (ok) { connectPort = p; state.value = State("Conectado (puerto $p)", connected = true) }
         return ok
+    }
+
+    /** true/false segun este encendida la Depuracion inalambrica en el telefono; null si Android no deja saberlo. */
+    fun wifiDebugOn(ctx: Context): Boolean? =
+        runCatching { Settings.Global.getInt(ctx.contentResolver, "adb_wifi_enabled") == 1 }.getOrNull()
+
+    /** Mira (sin proot, es instantaneo) si el puerto sigue contestando; si ya no, lo marca como desconectado. */
+    suspend fun watch() {
+        val p = connectPort
+        if (p == 0 || !state.value.connected) return
+        val alive = withContext(Dispatchers.IO) { probe(p) }
+        if (!alive && state.value.connected) state.value = State("Se perdió la conexión (la Depuración inalámbrica se apagó o cambió de puerto). Toca Probar conexión")
     }
 
     /** Un puerto con adb "TLS" responde STLS cuando le mandas el saludo de adb (CNXN). Asi se distingue de otras apps. */
