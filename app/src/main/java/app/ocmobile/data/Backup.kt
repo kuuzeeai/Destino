@@ -104,6 +104,38 @@ object Backup {
         }
     }
 
+    /** El mismo archivo que [export], pero se queda en /tmp de Ubuntu para que GitBackup lo cifre y lo suba. */
+    internal suspend fun packToTmp(ctx: Context): File = withServerStopped {
+        state.value = State.Working("Parando el servidor")
+        Graph.paths.host(PREFS_FILE).writeText(prefsJson(ctx))
+        state.value = State.Working("Empaquetando chats, memoria y ajustes")
+        val ex = EXCLUDE.joinToString(" ") { "--exclude='$it'" }
+        val log = StringBuilder()
+        val rc = Graph.runtime.runGuest(listOf("/bin/bash", "-lc", "rm -f $TMP; tar -czf $TMP $ex -C / root"), timeoutSec = 1800) { log.appendLine(it) }
+        Graph.paths.host(PREFS_FILE).delete()
+        if (rc != 0 && rc != 1) error("tar failed: " + log.lines().takeLast(3).joinToString(" "))
+        Graph.paths.host(TMP)
+    }
+
+    /** Restaura desde el archivo que ya está en /tmp (lo dejó GitBackup ya descifrado) y reinicia la app. */
+    internal suspend fun restoreFromTmp(ctx: Context) {
+        state.value = State.Working("Parando el servidor")
+        withServerStopped {
+            state.value = State.Working("Desempaquetando")
+            val log = StringBuilder()
+            val rc = Graph.runtime.runGuest(listOf("/bin/bash", "-lc", "tar -xzf $TMP -C / && rm -f $TMP"), timeoutSec = 1800) { log.appendLine(it) }
+            if (rc != 0) error("tar failed: " + log.lines().takeLast(3).joinToString(" "))
+        }
+        val pf = Graph.paths.host(PREFS_FILE)
+        if (pf.isFile) {
+            applyPrefs(ctx, kotlinx.serialization.json.Json.parseToJsonElement(pf.readText()).jsonObject)
+            pf.delete()
+        }
+        state.value = State.Restored
+        delay(900)
+        restart(ctx)
+    }
+
     /** Restore: needs Ubuntu installed. Afterwards the app restarts to pick up the settings. */
     suspend fun restore(ctx: Context, uri: Uri) = withContext(Dispatchers.IO) {
         try {

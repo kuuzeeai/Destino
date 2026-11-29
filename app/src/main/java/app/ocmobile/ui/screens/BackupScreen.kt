@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ocmobile.Graph
 import app.ocmobile.data.Backup
+import app.ocmobile.data.GitBackup
+import app.ocmobile.ui.components.OcTextField
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
 import app.ocmobile.ui.components.OcDialog
@@ -51,6 +53,10 @@ fun BackupScreen(nav: Nav) {
     var pending by remember { mutableStateOf<android.net.Uri?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { pending = it }
     val busy = st is Backup.State.Working
+    var gitDialog by remember { mutableStateOf<String?>(null) }
+    var pw1 by remember { mutableStateOf("") }
+    var pw2 by remember { mutableStateOf("") }
+    var pwErr by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().screenBackdrop("BackupScreen1")) {
         TopBar("Backup & move", left = { IconBtn(Ic.Back, { if (!busy) nav.pop() }) })
@@ -64,6 +70,13 @@ fun BackupScreen(nav: Nav) {
                     onClick = { if (!busy && !Graph.devices.isRemote) scope.launch { Backup.export(ctx) } })
                 SettingsRow("Restore from a backup", subtitle = "Replaces what is here now", icon = Ic.Undo,
                     onClick = { if (!busy) picker.launch(arrayOf("*/*")) })
+            }
+            SectionLabel("GitHub (cifrado)")
+            SettingsGroup {
+                SettingsRow("Subir respaldo a GitHub", subtitle = "Repositorio privado, cifrado con tu contraseña", icon = Ic.GitHub,
+                    onClick = { if (!busy && !Graph.devices.isRemote) gitDialog = "up" })
+                SettingsRow("Restaurar desde GitHub", subtitle = "Reemplaza lo que hay aquí", icon = Ic.Undo,
+                    onClick = { if (!busy && !Graph.devices.isRemote) gitDialog = "down" })
             }
             if (Graph.devices.isRemote) Txt("Backups cover the server on this phone. Switch to it first.", Modifier.padding(20.dp), size = 14.sp, color = c.textDim)
             when (val s = st) {
@@ -79,6 +92,34 @@ fun BackupScreen(nav: Nav) {
                 is Backup.State.Restored -> Txt("Restored. Restarting…", Modifier.padding(20.dp), size = 15.sp)
                 is Backup.State.Failed -> Txt(s.message, Modifier.padding(20.dp), size = 14.sp, color = c.danger, lineHeight = 19.sp)
                 else -> {}
+            }
+        }
+    }
+    gitDialog?.let { mode ->
+        val up = mode == "up"
+        OcDialog(
+            if (up) "Subir respaldo a GitHub" else "Restaurar desde GitHub",
+            { gitDialog = null; pw1 = ""; pw2 = ""; pwErr = null },
+            confirmText = if (up) "Subir" else "Restaurar", danger = !up,
+            onConfirm = {
+                if (pw1.length < 8) pwErr = "Usa al menos 8 caracteres."
+                else if (up && pw1 != pw2) pwErr = "Las contraseñas no coinciden."
+                else {
+                    val p = pw1
+                    gitDialog = null; pw1 = ""; pw2 = ""; pwErr = null
+                    scope.launch { if (up) GitBackup.upload(ctx, p) else GitBackup.restore(ctx, p) }
+                }
+            },
+        ) {
+            Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                Txt(
+                    if (up) "Todo se cifra con esta contraseña antes de subirse a un repositorio privado. Si la olvidas, no se puede recuperar. El servidor se detiene unos segundos."
+                    else "Escribe la contraseña que usaste al subir el respaldo. Chats, memoria y ajustes de aquí serán reemplazados y la app se reiniciará.",
+                    size = 15.sp, color = c.textDim, lineHeight = 21.sp, raw = true,
+                )
+                OcTextField(pw1, { pw1 = it; pwErr = null }, placeholder = "Contraseña de respaldo", password = true)
+                if (up) OcTextField(pw2, { pw2 = it; pwErr = null }, placeholder = "Repite la contraseña", password = true)
+                pwErr?.let { Txt(it, size = 14.sp, color = c.danger, raw = true) }
             }
         }
     }
