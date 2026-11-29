@@ -151,9 +151,7 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
                 SettingsRow("Color mode", subtitle = prefs.colorMode.replaceFirstChar { it.uppercase() }, icon = Ic.Moon, onClick = { dialog = "color" })
                 SettingsRow("Font style", subtitle = if (prefs.fontStyle == "default") "Default" else "System", icon = Ic.FontSize, onClick = { nav.push(Route.Appearance) })
                 SettingsRow("Side menu", subtitle = "Sections and chats it shows", icon = Ic.Menu, onClick = { nav.push(Route.SideMenu) })
-                SettingsRow("Voice", subtitle = app.ocmobile.data.Speech.label(), icon = Ic.Waveform, onClick = { dialog = "voice" })
-                SettingsRow("Reading voice", subtitle = if (prefs.ttsVoice.isBlank()) "The most natural one" else "Picked by you", icon = Ic.Volume, onClick = { dialog = "ttsVoice" })
-                SettingsRow("Fish Audio", subtitle = if (app.ocmobile.data.FishTts.enabled) "Voz propia activa" else "Desactivado", icon = Ic.Volume, onClick = { dialog = "fish" })
+                SettingsRow("Voice", subtitle = app.ocmobile.data.Speech.label() + (if (app.ocmobile.data.FishTts.enabled) " · Fish Audio" else ""), icon = Ic.Waveform, onClick = { nav.push(Route.Voice) })
             }
             Spacer(Modifier.height(16.dp))
             SettingsGroup {
@@ -199,8 +197,6 @@ fun SettingsScreen(nav: Nav, onMenu: () -> Unit) {
     }
 
     if (dialog == "bug") BugDialog { dialog = null }
-    if (dialog == "ttsVoice") VoicePickerDialog { dialog = null }
-    if (dialog == "fish") FishDialog { dialog = null }
     when (dialog) {
         "voice" -> ChoiceDialog("Speech language", app.ocmobile.data.Speech.languages.map { Triple(it.first, it.second, null) }, prefs.speechLang, { prefs.speechLang = it }) { dialog = null }
         "color" -> ChoiceDialog("Color mode", listOf(Triple("system", "System", Ic.Phone), Triple("light", "Light", Ic.Sun), Triple("dark", "Dark", Ic.Moon)), prefs.colorMode, { prefs.colorMode = it }) { dialog = null }
@@ -325,7 +321,7 @@ private fun BugDialog(onDismiss: () -> Unit) {
 
 /** The reading voices installed for the speech language: tap one to hear it, the tick marks the one in use. */
 @Composable
-private fun VoicePickerDialog(onDismiss: () -> Unit) {
+fun VoicePickerDialog(onDismiss: () -> Unit) {
     val c = Oc.c
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val prefs = Graph.prefs
