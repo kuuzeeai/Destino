@@ -64,7 +64,7 @@ class Prefs(ctx: Context) {
     var haptics by bool("haptics", true)
     var sounds by bool("sounds", true)
     var limitWarned by str("limit_warned", "")       // the window already warned about, "5-hour@<reset>"
-    var language by str("language", "system")         // system | en | ru: the app's own words
+    var language by str("language", "es")         // system | en | ru: the app's own words
     var accessBannerHidden by bool("access_banner_hidden", false)  // dismissed the hint about background work and notifications
     // the cl0udly mascot: the "cl0udly" tab in settings
     var mascotOn by bool("mascot_on", true)

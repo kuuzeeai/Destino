@@ -35,6 +35,8 @@ import java.util.concurrent.TimeUnit
  */
 object Updater {
     const val REPO = "mistqkw/cl0udly-mobile"
+    /** Las actualizaciones salen de este fork (APK en español, firmado con tu llave). */
+    const val UPDATE_REPO = "kuuzeeai/Destino"
     private const val EVERY_MS = 6 * 60 * 60 * 1000L
 
     data class Release(val tag: String, val name: String, val notes: String, val apkUrl: String, val size: Long, val page: String)
@@ -77,7 +79,7 @@ object Updater {
     }
 
     private fun latest(): Release? {
-        val req = Request.Builder().url("https://api.github.com/repos/$REPO/releases?per_page=10")
+        val req = Request.Builder().url("https://api.github.com/repos/$UPDATE_REPO/releases?per_page=10")
             .header("Accept", "application/vnd.github+json").header("User-Agent", "opencode-mobile").build()
         val body = http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("GitHub answered HTTP ${r.code}")

@@ -1,0 +1,49 @@
+# Trae los cambios del creador (mistqkw/cl0udly-mobile) a este fork cada 6 horas.
+# Si sale una versión nueva (tag v...), también compila el APK en español y lo publica en Releases.
+# Si el merge tiene conflictos, el workflow falla y GitHub te avisa: ahí hay que resolverlo a mano.
+name: Sincronizar con el creador
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Traer cambios del creador
+        id: merge
+        run: |
+          git config user.name "sync-bot"
+          git config user.email "sync-bot@users.noreply.github.com"
+          git remote add upstream https://github.com/mistqkw/cl0udly-mobile.git
+          git fetch upstream main --tags --force
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Ya estás al día con el creador."
+            exit 0
+          fi
+          git merge upstream/main -m "Sincronizar con el creador (mistqkw/cl0udly-mobile)"
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar la versión nueva
+        if: steps.merge.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(git tag -l 'v*' --merged upstream/main --sort=-v:refname | head -1)
+          [ -n "$TAG" ] || { echo "No hay tags nuevos."; exit 0; }
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "$TAG ya tiene release."; exit 0; fi
+          git tag -f "$TAG" HEAD
+          git push origin "refs/tags/$TAG" --force
+          gh workflow run release.yml -f tag="$TAG"

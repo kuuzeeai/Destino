@@ -15,6 +15,9 @@ object I18n {
 
     val ru: Boolean get() = lang == "ru" || (lang == "system" && java.util.Locale.getDefault().language == "ru")
 
+    /** Español: lo traduce [I18nEs] (fork en español). */
+    val es: Boolean get() = lang == "es" || (lang == "system" && java.util.Locale.getDefault().language == "es")
+
     private val dict: Map<String, String> by lazy {
         runCatching { open().bufferedReader().readLines() }.getOrDefault(emptyList()).mapNotNull { l ->
             val i = l.indexOf('\t'); if (i <= 0) null else l.substring(0, i) to l.substring(i + 1)
@@ -54,6 +57,7 @@ object I18n {
 
     /** [s] in the chosen language. */
     fun t(s: String): String {
+        if (es) return I18nEs.t(s)
         if (!ru || s.length < 2) return s
         dict[s]?.let { return it }
         synchronized(cache) { cache[s]?.let { return it } }
