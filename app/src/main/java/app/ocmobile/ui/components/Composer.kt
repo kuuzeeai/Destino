@@ -514,7 +514,8 @@ private fun AddSheet(
     val title = when (page) { "perm" -> "Permission"; "agent" -> "Agent"; else -> if (Oc.terminal) "Commands" else "Add to session" }
     val back = if (page != "main") ({ page = "main" }) else null
     val body: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = if (sheet) 24.dp else 10.dp)) {
+        // el menú no sube hasta arriba: se queda a la altura de «Modo plan» y lo demás se desliza
+        Column((if (sheet) Modifier.heightIn(max = 340.dp) else Modifier).verticalScroll(rememberScrollState()).padding(bottom = if (sheet) 24.dp else 10.dp)) {
             when (page) {
                 "perm" -> {
                     listOf(

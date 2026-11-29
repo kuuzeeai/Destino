@@ -267,7 +267,13 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
             when (p.type) {
                 "text" -> if (p.text.isNotBlank()) androidx.compose.runtime.key(p.id) {
                     // while it's typed, the block grows smoothly instead of jumping a line at a time
-                    androidx.compose.foundation.text.selection.SelectionContainer(if (running) Modifier.animateContentSize(androidx.compose.animation.core.spring(stiffness = 900f)) else Modifier) { Markdown(smoothText(p.text, running)) }
+                    androidx.compose.foundation.text.selection.SelectionContainer(if (running) Modifier.animateContentSize(androidx.compose.animation.core.spring(stiffness = 900f)) else Modifier) {
+                        // solo el texto de las respuestas va un poco más pequeño (como «Pequeño» en Ajustes); el resto de la app no cambia
+                        val dn = androidx.compose.ui.platform.LocalDensity.current
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(dn.density, dn.fontScale * 0.91f),
+                        ) { Markdown(smoothText(p.text, running)) }
+                    }
                 }
                 "reasoning" -> if (p.text.isNotBlank()) ReasoningBlock(p)
                 "tool" -> ToolCard(p, onImage)
