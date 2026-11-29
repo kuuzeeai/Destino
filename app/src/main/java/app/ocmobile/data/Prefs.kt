@@ -161,6 +161,9 @@ class Prefs(ctx: Context) {
     var fishKey by str("fish_key", "")
     var fishVoice by str("fish_voice", "")
     var fishModel by str("fish_model", "")
+    /** Dónde usa Fish Audio: lecturas de respuestas y llamadas (modo de voz). */
+    var fishRead by bool("fish_read", true)
+    var fishCall by bool("fish_call", true)
     var avatarPath by str("avatar_path", "")
 
     // Server

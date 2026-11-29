@@ -18,6 +18,8 @@ import app.ocmobile.data.FishTts
 import app.ocmobile.data.Speech
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
+import app.ocmobile.ui.components.OcSwitch
+import app.ocmobile.ui.components.SectionLabel
 import app.ocmobile.ui.components.SettingsGroup
 import app.ocmobile.ui.components.SettingsRow
 import app.ocmobile.ui.components.TopBar
@@ -35,7 +37,12 @@ fun VoiceScreen(nav: Nav) {
             SettingsGroup {
                 SettingsRow("Speech language", subtitle = Speech.label(), icon = Ic.Waveform, onClick = { dialog = "lang" })
                 SettingsRow("Reading voice", subtitle = if (prefs.ttsVoice.isBlank()) "The most natural one" else "Picked by you", icon = Ic.Volume, onClick = { dialog = "ttsVoice" })
-                SettingsRow("Fish Audio", subtitle = if (FishTts.enabled) "Voz propia activa" else "Desactivado", icon = Ic.Volume, onClick = { dialog = "fish" })
+            }
+            SectionLabel("Fish Audio")
+            SettingsGroup {
+                SettingsRow("Clave y voz", subtitle = if (FishTts.enabled) "Lista" else "Sin configurar", icon = Ic.Key, onClick = { dialog = "fish" })
+                SettingsRow("Leer respuestas", subtitle = "Botón de leer en voz alta", icon = Ic.Volume, trailing = { OcSwitch(prefs.fishRead) { prefs.fishRead = it } })
+                SettingsRow("Llamadas", subtitle = "Modo de voz", icon = Ic.Waveform, trailing = { OcSwitch(prefs.fishCall) { prefs.fishCall = it } })
             }
         }
     }

@@ -40,6 +40,10 @@ object FishTts {
     /** Activo solo con clave y voz puestas. */
     val enabled: Boolean get() = Graph.prefs.fishKey.isNotBlank() && Graph.prefs.fishVoice.isNotBlank()
 
+    /** Dónde habla: lecturas de respuestas y llamadas, con un interruptor cada uno en Ajustes → Voice. */
+    val enabledRead: Boolean get() = enabled && Graph.prefs.fishRead
+    val enabledCall: Boolean get() = enabled && Graph.prefs.fishCall
+
     fun stop() {
         job?.cancel(); job = null
         release()
@@ -54,7 +58,7 @@ object FishTts {
     /** [onDone] al terminar de leer; [onError] con un mensaje corto si algo falla. */
     fun speak(ctx: Context, text: String, onDone: () -> Unit, onError: (String) -> Unit) {
         stop()
-        val chunks = split(prepare(text))
+        val chunks = split(prepare(text), first = 300)
         if (chunks.isEmpty()) { onDone(); return }
         job = scope.launch {
             try {
@@ -84,11 +88,13 @@ object FishTts {
         .trim()
         .take(4000)
 
-    private fun split(t: String, max: Int = 900): List<String> {
+    /** El primer trozo es corto para que empiece a sonar pronto. */
+    private fun split(t: String, first: Int, max: Int = 900): List<String> {
         val out = mutableListOf<String>()
         var cur = StringBuilder()
         for (s in t.split(Regex("(?<=[.!?…\\n])\\s+"))) {
-            if (cur.isNotEmpty() && cur.length + s.length + 1 > max) { out += cur.toString().trim(); cur = StringBuilder() }
+            val lim = if (out.isEmpty()) first else max
+            if (cur.isNotEmpty() && cur.length + s.length + 1 > lim) { out += cur.toString().trim(); cur = StringBuilder() }
             if (s.length > max) s.chunked(max).forEach { out += it } else cur.append(s).append(' ')
         }
         if (cur.isNotBlank()) out += cur.toString().trim()

@@ -40,7 +40,7 @@ fun FishDialog(onDismiss: () -> Unit) {
     }) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Txt(
-                "Con tu clave y el ID de una voz, «Leer en voz alta» usa Fish Audio. Deja la clave o la voz vacías para volver a la voz del teléfono. Gasta créditos de Fish Audio, no tokens del modelo.",
+                "Con tu clave y el ID de una voz, Fish Audio puede leer respuestas y hablar en las llamadas (elige dónde con los interruptores de la pantalla Voice). Deja la clave o la voz vacías para volver a la voz del teléfono. Gasta créditos de Fish Audio, no tokens del modelo.",
                 size = 14.sp, color = c.textDim, lineHeight = 20.sp, raw = true,
             )
             OcTextField(key, { key = it }, placeholder = "Clave de API", password = true)

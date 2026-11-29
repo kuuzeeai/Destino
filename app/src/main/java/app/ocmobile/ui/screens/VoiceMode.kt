@@ -103,7 +103,15 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
     // in the cloud look the conversation is with the mascot: it sits in the ring and speaks a little higher
     val cloud = Oc.look.id == "cloud" || forceCloud
 
-    fun speak(text: String) {
+    fun speak(text: String, fish: Boolean = true) {
+        if (fish && speaker && text.isNotBlank() && app.ocmobile.data.FishTts.enabledCall) {
+            talk = Talk.Speaking
+            app.ocmobile.data.FishTts.speak(ctx.applicationContext, text, { if (talk == Talk.Speaking) { talk = Talk.Idle; listenNext() } }) { msg ->
+                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                speak(text, fish = false)
+            }
+            return
+        }
         val t = tts
         if (!speaker || t == null || text.isBlank()) { talk = Talk.Idle; listenNext(); return }
         val clean = text.replace(Regex("```[\\s\\S]*?```"), " code omitted. ").replace(Regex("[`*#>_|\\[\\]]"), "").replace(Regex("\\((/|https?://)[^)]*\\)"), "").take(2500)
@@ -180,12 +188,12 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
         }
         onDispose {
             recognizer?.destroy()
-            tts?.stop(); tts?.shutdown()
+            tts?.stop(); tts?.shutdown(); app.ocmobile.data.FishTts.stop()
         }
     }
     LaunchedEffect(granted) { if (granted) listen() else perm.launch(Manifest.permission.RECORD_AUDIO) }
 
-    fun close() { recognizer?.cancel(); tts?.stop(); onClose(session) }
+    fun close() { recognizer?.cancel(); tts?.stop(); app.ocmobile.data.FishTts.stop(); onClose(session) }
 
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().screenBackdrop("VoiceMode1")) {
@@ -194,7 +202,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
                 Box(Modifier.size(260.dp), contentAlignment = Alignment.Center) {
                     VoiceRing(talk, level, Modifier.fillMaxSize().tap(scale = 0.97f) {
                         when (talk) {
-                            Talk.Speaking -> { tts?.stop(); talk = Talk.Idle; listen() } // interrupt, like in Claude
+                            Talk.Speaking -> { tts?.stop(); app.ocmobile.data.FishTts.stop(); talk = Talk.Idle; listen() } // interrupt, like in Claude
                             Talk.Idle -> listen()
                             Talk.Listening -> recognizer?.stopListening()
                             Talk.Thinking -> {}
@@ -224,7 +232,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
                 }
                 Spacer(Modifier.weight(1f))
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundBtn(if (speaker) Ic.Volume else Ic.VolumeOff, false) { speaker = !speaker; if (!speaker) tts?.stop() }
+                    RoundBtn(if (speaker) Ic.Volume else Ic.VolumeOff, false) { speaker = !speaker; if (!speaker) { tts?.stop(); app.ocmobile.data.FishTts.stop() } }
                     Spacer(Modifier.weight(1f))
                     // microphone: off/on
                     Box(

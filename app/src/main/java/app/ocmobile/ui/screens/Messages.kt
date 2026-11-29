@@ -312,7 +312,7 @@ object Speaker {
 
     fun toggle(ctx: android.content.Context, text: String) {
         if (speaking) { tts?.stop(); app.ocmobile.data.FishTts.stop(); speaking = false; return }
-        if (app.ocmobile.data.FishTts.enabled) {
+        if (app.ocmobile.data.FishTts.enabledRead) {
             speaking = true
             app.ocmobile.data.FishTts.speak(ctx.applicationContext, text, { speaking = false }) { msg ->
                 speaking = false
