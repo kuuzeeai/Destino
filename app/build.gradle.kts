@@ -69,6 +69,9 @@ dependencies {
     implementation(libs.coil.network)
     implementation(libs.gms.code.scanner)
     implementation(libs.androidx.fragment)
+    // offline recognition of the wake word "Destino" (the Spanish model is downloaded on first use, not shipped in the APK)
+    implementation("com.alphacephei:vosk-android:0.3.47@aar")
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
 
     testImplementation(libs.junit)
 }

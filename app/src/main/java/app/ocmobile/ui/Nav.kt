@@ -36,6 +36,7 @@ sealed interface Route {
     data object Voice : Route
     data object SideMenu : Route
     data object PhoneTools : Route
+    data object Isla : Route
     data object GitHub : Route
     data object Backup : Route
     data object Team : Route

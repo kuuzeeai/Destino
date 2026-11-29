@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo sirve para dibujar la isla encima de las demás apps: no pide leer la pantalla ni hacer gestos.
+     Cuando llegue el control del teléfono se añaden aquí esas capacidades. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault"
+    android:canRetrieveWindowContent="false"
+    android:notificationTimeout="100"
+    android:description="@string/isla_descripcion" />

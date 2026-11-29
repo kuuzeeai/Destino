@@ -13,6 +13,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
@@ -350,6 +352,24 @@
         <service
             android:name=".runtime.ServerService"
             android:exported="false" />
+
+        <!-- the island (animated eyes by the camera): an accessibility service only to draw over other apps -->
+        <service
+            android:name=".isla.IslaService"
+            android:exported="false"
+            android:label="Destino"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/isla" />
+        </service>
+
+        <!-- listens for the wake word "Destino" and talks to the agent -->
+        <service
+            android:name=".isla.EscuchaService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
