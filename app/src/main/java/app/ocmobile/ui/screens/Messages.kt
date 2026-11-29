@@ -311,7 +311,15 @@ object Speaker {
     private var speaking = false
 
     fun toggle(ctx: android.content.Context, text: String) {
-        if (speaking) { tts?.stop(); speaking = false; return }
+        if (speaking) { tts?.stop(); app.ocmobile.data.FishTts.stop(); speaking = false; return }
+        if (app.ocmobile.data.FishTts.enabled) {
+            speaking = true
+            app.ocmobile.data.FishTts.speak(ctx.applicationContext, text, { speaking = false }) { msg ->
+                speaking = false
+                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         val go = {
             val clean = text.replace(Regex("[`*#>_]"), "")
             tts?.let { app.ocmobile.data.Speech.applyVoice(it, clean) }

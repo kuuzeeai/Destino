@@ -157,6 +157,10 @@ class Prefs(ctx: Context) {
     var speechLang by str("speech_lang", "")
     /** The reading voice by its engine name; empty picks the most natural one for the language. */
     var ttsVoice by str("tts_voice", "")
+    /** Fish Audio para leer en voz alta: clave de API, ID de la voz y modelo (vacío = el de por defecto). */
+    var fishKey by str("fish_key", "")
+    var fishVoice by str("fish_voice", "")
+    var fishModel by str("fish_model", "")
     var avatarPath by str("avatar_path", "")
 
     // Server
