@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Destino</string>
+    <string name="a11y_description">Permite que el agente de Destino lea la pantalla y toque o escriba en ella cuando tú se lo pides. Nunca lee bancos ni gestores de contraseñas, y no pulsa botones de enviar, borrar, comprar, pagar o instalar.</string>
 </resources>

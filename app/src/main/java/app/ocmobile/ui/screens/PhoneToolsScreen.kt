@@ -28,6 +28,7 @@ import app.ocmobile.Graph
 import app.ocmobile.api.obj
 import app.ocmobile.api.str
 import app.ocmobile.data.PhoneBridge
+import app.ocmobile.data.ScreenControl
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
 import app.ocmobile.ui.components.OcSwitch
@@ -54,6 +55,8 @@ fun PhoneToolsScreen(nav: Nav) {
     }
     val located = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { rev++ }
+    var screenOn by remember { mutableStateOf(ScreenControl.isEnabled(ctx)) }
+    LaunchedEffect(Unit) { while (true) { screenOn = ScreenControl.isEnabled(ctx); kotlinx.coroutines.delay(1000) } }
     val off = prefs.phoneToolsOff.split(',').filter { it.isNotBlank() }.toSet()
 
     Column(Modifier.fillMaxSize().screenBackdrop("PhoneToolsScreen1")) {
@@ -74,6 +77,11 @@ fun PhoneToolsScreen(nav: Nav) {
                         else -> "Status: $status"
                     },
                     trailing = { OcSwitch(prefs.phoneTools) { prefs.phoneTools = it; scope.launch { PhoneBridge.register(); rev++ } } },
+                )
+                SettingsRow(
+                    "Screen control", icon = Ic.Phone, chevron = true,
+                    subtitle = if (screenOn) "On · the agent can read the screen, tap and type" else "Off · turn it on in Android's Accessibility settings",
+                    onClick = { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) },
                 )
                 if (!located) SettingsRow("Allow location", subtitle = "Needed for the location tool", icon = Ic.Pin, chevron = true, onClick = {
                     askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))

@@ -1428,3 +1428,14 @@ Summary	Resumen
 Request	Solicitud
 Response	Respuesta
 Message	Mensaje
+Screen control	Control de pantalla
+On · the agent can read the screen, tap and type	Activado · el agente puede leer la pantalla, tocar y escribir
+Off · turn it on in Android's Accessibility settings	Desactivado · actívalo en los ajustes de Accesibilidad de Android
+Read screen	Leer pantalla
+Read what is on the screen right now	Lee lo que hay en pantalla ahora mismo
+Open app	Abrir app
+Open an app by its name or package	Abre una app por su nombre o paquete
+Tap	Tocar
+Tap something on the screen	Toca algo en la pantalla
+Type	Escribir
+Type text into a text field	Escribe texto en un campo de texto
