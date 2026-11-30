@@ -19,6 +19,9 @@ import app.ocmobile.R
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -27,6 +30,10 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.NetworkInterface
+import java.net.Socket
 
 /**
  * Wireless debugging (adb) for the agent, set up from the app.
@@ -75,7 +82,7 @@ object WirelessAdb {
             if (!ensureAdb()) return@launch
             status.value = "Abre «Vincular dispositivo con código»"
             note("Depuración inalámbrica", "Activa la depuración inalámbrica y toca «Vincular dispositivo con código».", ongoing = true)
-            val port = discover(PAIR_TYPE, 180_000)
+            val port = discover(PAIR_TYPE, 180_000).firstOrNull()
             if (port == null) {
                 status.value = "No encontré el cuadro de vincular. Intenta de nuevo"
                 note("Depuración inalámbrica", "No vi el cuadro de vincular. Toca la fila en Herramientas del teléfono para intentarlo otra vez.")
@@ -174,30 +181,78 @@ object WirelessAdb {
     private suspend fun connect(user: Boolean): Boolean {
         status.value = "Conectando…"
         startServer()
-        var port: Int? = if (user) readPort() else null
-        val tries = if (user) 3 else 1
-        var n = 1
-        while (port == null && n <= tries) {
-            if (n > 1) status.value = "Buscando el puerto… (intento $n de $tries)"
-            port = discover(CONNECT_TYPE, if (user) 15_000 else 8_000)
-            n++
-        }
-        if (port == null && user) {
-            status.value = "Leyendo el puerto de la pantalla…"
-            port = portFromSettings()
-        }
-        if (port == null) {
-            setConnected(false, if (user) "No conectada" else "No conectada · activa la depuración inalámbrica")
-            if (user) askPort()
+        val tried = HashSet<Int>()
+        suspend fun attempt(ports: List<Int>): Boolean {
+            for (p in ports) {
+                if (p !in 1024..65535 || !tried.add(p)) continue
+                if (tryPort(p)) return true
+            }
             return false
         }
-        return connectTo(port, user)
+        // 1) el último que funcionó  2) el que publica Android  3) el que se ve en pantalla
+        if (attempt(listOfNotNull(Graph.prefs.adbPort.toIntOrNull()))) return done(user)
+        if (attempt(listOfNotNull(systemPort()))) return done(user)
+        if (user && attempt(listOfNotNull(readPort()))) return done(user)
+        // 4) anuncios en la red, solo los de este teléfono
+        val tries = if (user) 3 else 1
+        for (n in 1..tries) {
+            if (n > 1) status.value = "Buscando el puerto… (intento $n de $tries)"
+            if (attempt(discover(CONNECT_TYPE, if (user) 5_000 else 3_000))) return done(user)
+        }
+        // 5) escanear los puertos del propio teléfono
+        status.value = "Escaneando puertos…"
+        if (attempt(scanPorts())) return done(user)
+        // 6) abrir Ajustes y leerlo
+        if (user) {
+            status.value = "Leyendo el puerto de la pantalla…"
+            if (attempt(listOfNotNull(portFromSettings()))) return done(user)
+        }
+        setConnected(false, if (user) "No conectada" else "No conectada · activa la depuración inalámbrica")
+        if (user) askPort()
+        return false
+    }
+
+    /** Prueba un puerto, con un reintento, y lo guarda si conecta. */
+    private suspend fun tryPort(port: Int): Boolean {
+        repeat(2) {
+            guest("$ADB disconnect >/dev/null 2>&1; $ADB connect $HOST:$port", 20)
+            if (refresh()) { Graph.prefs.adbPort = port.toString(); return true }
+            delay(300)
+        }
+        return false
+    }
+
+    private fun done(user: Boolean): Boolean {
+        if (user) note("Depuración inalámbrica conectada", "Ya puedes pedirle al agente que use adb.", timeoutMs = 6_000)
+        return true
+    }
+
+    private fun systemPort(): Int? = runCatching {
+        Runtime.getRuntime().exec(arrayOf("getprop", "service.adb.tls.port")).inputStream.bufferedReader().use { it.readText().trim().toIntOrNull() }
+    }.getOrNull()
+
+    /** Puertos abiertos en 127.0.0.1 dentro del rango que usa Android. */
+    private suspend fun scanPorts(): List<Int> = withContext(Dispatchers.IO) {
+        val open = ArrayList<Int>()
+        withTimeoutOrNull(20_000) {
+            for (block in (30000..49999).chunked(64)) {
+                open += coroutineScope {
+                    block.map { p ->
+                        async {
+                            runCatching { Socket().use { it.connect(InetSocketAddress(HOST, p), 150) }; p }.getOrNull()
+                        }
+                    }.awaitAll().filterNotNull()
+                }
+            }
+        }
+        open.filter { it.toString() != Graph.prefs.serverPort }.take(8)
     }
 
     private suspend fun connectTo(port: Int, user: Boolean): Boolean {
         startServer()
         guest("$ADB disconnect >/dev/null 2>&1; $ADB connect $HOST:$port", 30)
         val ok = refresh()
+        if (ok) Graph.prefs.adbPort = port.toString()
         if (user) {
             if (ok) note("Depuración inalámbrica conectada", "Ya puedes pedirle al agente que use adb.", timeoutMs = 6_000)
             else note("Depuración inalámbrica", "No pude conectar. Vincula de nuevo desde Herramientas del teléfono.", timeoutMs = 15_000)
@@ -274,30 +329,49 @@ object WirelessAdb {
 
     /** Port of the first service of [type] announced by this phone, or null. The host is always localhost. */
     @Suppress("DEPRECATION")
-    private suspend fun discover(type: String, timeoutMs: Long): Int? = withContext(Dispatchers.Main) {
+    private suspend fun discover(type: String, timeoutMs: Long): List<Int> = withContext(Dispatchers.Main) {
         val nsd = ctx.getSystemService(NsdManager::class.java)
-        val found = CompletableDeferred<Int?>()
+        val ports = LinkedHashSet<Int>()
+        val first = CompletableDeferred<Unit>()
         val handler = Handler(Looper.getMainLooper())
-        val resolver = object : NsdManager.ResolveListener {
-            override fun onResolveFailed(s: NsdServiceInfo, code: Int) {
-                // two services found at once: Android resolves one at a time
-                if (code == NsdManager.FAILURE_ALREADY_ACTIVE && !found.isCompleted) {
-                    handler.postDelayed({ runCatching { nsd.resolveService(s, this) } }, 300)
-                }
+        fun resolve(info: NsdServiceInfo) {
+            runCatching {
+                nsd.resolveService(info, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(s: NsdServiceInfo, code: Int) {
+                        // Android resuelve de uno en uno
+                        if (code == NsdManager.FAILURE_ALREADY_ACTIVE) handler.postDelayed({ resolve(s) }, 300)
+                    }
+                    override fun onServiceResolved(s: NsdServiceInfo) {
+                        if (s.port > 0 && isLocal(s.host)) { ports.add(s.port); first.complete(Unit) }
+                    }
+                })
             }
-            override fun onServiceResolved(s: NsdServiceInfo) { if (s.port > 0) found.complete(s.port) }
         }
         val listener = object : NsdManager.DiscoveryListener {
-            override fun onStartDiscoveryFailed(t: String, code: Int) { found.complete(null) }
+            override fun onStartDiscoveryFailed(t: String, code: Int) { first.complete(Unit) }
             override fun onStopDiscoveryFailed(t: String, code: Int) {}
             override fun onDiscoveryStarted(t: String) {}
             override fun onDiscoveryStopped(t: String) {}
-            override fun onServiceFound(s: NsdServiceInfo) { runCatching { nsd.resolveService(s, resolver) } }
+            override fun onServiceFound(s: NsdServiceInfo) { resolve(s) }
             override fun onServiceLost(s: NsdServiceInfo) {}
         }
         val started = runCatching { nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess
-        if (!started) return@withContext null
-        try { withTimeoutOrNull(timeoutMs) { found.await() } } finally { runCatching { nsd.stopServiceDiscovery(listener) } }
+        if (!started) return@withContext emptyList<Int>()
+        try {
+            withTimeoutOrNull(timeoutMs) { first.await(); delay(400) }
+        } finally {
+            handler.removeCallbacksAndMessages(null)
+            runCatching { nsd.stopServiceDiscovery(listener) }
+        }
+        ports.toList()
+    }
+
+    private fun isLocal(host: InetAddress?): Boolean {
+        if (host == null) return false
+        if (host.isLoopbackAddress) return true
+        return runCatching {
+            NetworkInterface.getNetworkInterfaces().asSequence().any { n -> n.inetAddresses.asSequence().any { it == host } }
+        }.getOrDefault(false)
     }
 
     // ---------- notifications ----------

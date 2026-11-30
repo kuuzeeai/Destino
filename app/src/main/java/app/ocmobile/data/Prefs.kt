@@ -183,6 +183,7 @@ class Prefs(ctx: Context) {
     var autoStartServer by bool("auto_start", true)
     var noSeccomp by bool("no_seccomp", false)
     var adbPaired by bool("adb_paired", false)           // wireless debugging was paired once: reconnect when the app opens
+    var adbPort by str("adb_port", "")                    // last wireless debugging port that worked
     var runtimeReady by bool("runtime_ready", false)
     var opencodeVersion by str("opencode_version", "")
     /** OpenCode updates: when GitHub was last asked, the version kept to go back to, a version that failed its test, why, and a note for the user. */
