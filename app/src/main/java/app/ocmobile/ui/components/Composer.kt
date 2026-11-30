@@ -560,6 +560,12 @@ private fun AddSheet(
                         SettingsRow("Plan mode", icon = Ic.ListCheck, circleIcon = true, trailing = {
                             OcSwitch(prefs.agent == "plan") { prefs.agent = if (it) "plan" else "build" }
                         })
+                        SettingsRow("Accessibility", icon = Ic.Phone, circleIcon = true, trailing = {
+                            OcSwitch(prefs.aiScreen) { prefs.aiScreen = it; app.ocmobile.data.PhoneBridge.reload() }
+                        })
+                        SettingsRow("Wireless debugging", icon = Ic.Laptop, circleIcon = true, trailing = {
+                            OcSwitch(prefs.aiAdb) { prefs.aiAdb = it; app.ocmobile.data.PhoneBridge.reload() }
+                        })
                         SettingsRow("Sub-agents", subtitle = teamLabel(), icon = Ic.Users, circleIcon = true, chevron = true, onClick = { go { nav.push(Route.Team) } })
                         SettingsRow("Add a sub-agent", subtitle = "A name, a role and a model", icon = Ic.Plus, circleIcon = true, onClick = { go { app.ocmobile.data.Team.addRequested = true; nav.push(Route.Team) } })
                         SettingsRow("Connectors", icon = Ic.Puzzle, circleIcon = true, chevron = true, onClick = { go { nav.push(Route.Connectors) } })

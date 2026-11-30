@@ -468,6 +468,8 @@ fun KimiAddPanel(
                                 KimiNavRow("Permission", permLabel[prefs.permissionMode]) { page = "perm" }
                                 KimiNavRow("Agent", prefs.agent.replaceFirstChar { it.uppercase() }) { page = "agent" }
                                 KimiToggleRow("Plan mode", prefs.agent == "plan") { prefs.agent = if (it) "plan" else "build" }
+                                KimiToggleRow("Accessibility", prefs.aiScreen) { prefs.aiScreen = it; app.ocmobile.data.PhoneBridge.reload() }
+                                KimiToggleRow("Wireless debugging", prefs.aiAdb) { prefs.aiAdb = it; app.ocmobile.data.PhoneBridge.reload() }
                                 KimiDivider()
                                 KimiNavRow("Sub-agents", teamLabel()) { go { nav.push(Route.Team) } }
                                 KimiNavRow("Connectors", null) { go { nav.push(Route.Connectors) } }

@@ -109,6 +109,8 @@ class Prefs(ctx: Context) {
     var updateAuto by bool("update_auto", true)          // check GitHub releases on launch
     var phoneTools by bool("phone_tools", true)          // "phone" MCP: the agent can act on this phone
     var phoneToken by str("phone_token", "")
+    var aiScreen by bool("ai_screen", true)             // send the screen (accessibility) tools to the agent
+    var aiAdb by bool("ai_adb", true)                   // send the wireless debugging instructions to the agent
     var phoneToolsOff by str("phone_tools_off", "")      // disabled tools, comma-separated
     var liveNotify by bool("live_notify", true)          // notification with work progress and permission buttons
     var costHint by bool("cost_hint", true)              // price hint under the input
