@@ -316,7 +316,7 @@ object Speaker {
             speaking = true
             app.ocmobile.data.FishTts.speak(ctx.applicationContext, text, { speaking = false }) { msg ->
                 speaking = false
-                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(ctx.applicationContext, app.ocmobile.data.I18n.t(msg), android.widget.Toast.LENGTH_LONG).show()
             }
             return
         }

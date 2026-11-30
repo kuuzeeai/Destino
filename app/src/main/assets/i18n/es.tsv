@@ -1439,3 +1439,16 @@ Tap	Tocar
 Tap something on the screen	Toca algo en la pantalla
 Type	Escribir
 Type text into a text field	Escribe texto en un campo de texto
+Server crashed	El servidor se cerró con un error
+OpenCode server	Servidor de OpenCode
+From OpenCode	De OpenCode
+Retrying…	Reintentando…
+Counting…	Contando…
+Installing…	Instalando…
+Restarting…	Reiniciando…
+Preparing…	Preparando…
+Global rules (opencode.json)	Reglas globales (opencode.json)
+Remote devices → Add device	Dispositivos remotos → Agregar dispositivo
+→ Scan QR code	→ Escanear código QR
+Come on in —	Pasa —
+welcome to my dev environment!	¡bienvenido a mi entorno de desarrollo!

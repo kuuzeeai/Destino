@@ -131,7 +131,7 @@ private fun saveImage(ctx: Context, url: String) {
     val uri = ctx.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
     if (uri != null) {
         ctx.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
-        Toast.makeText(ctx, "Saved to Pictures/OpenCode", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, app.ocmobile.data.I18n.t("Saved to Pictures/OpenCode"), Toast.LENGTH_SHORT).show()
     }
 }
 

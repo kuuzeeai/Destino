@@ -116,7 +116,7 @@ object WirelessAdb {
         val input = RemoteInput.Builder("text").setLabel("Código de 6 dígitos").build()
         val intent = Intent(ctx, Receiver::class.java).setAction(ACTION_CODE).putExtra("port", port)
         val pi = PendingIntent.getBroadcast(ctx, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        val action = Notification.Action.Builder(null, "Escribir código", pi).addRemoteInput(input).build()
+        val action = Notification.Action.Builder(null, app.ocmobile.data.I18n.t("Escribir código"), pi).addRemoteInput(input).build()
         note("Código de vinculación", hint, ongoing = true, action = action)
     }
 
@@ -125,7 +125,7 @@ object WirelessAdb {
         val input = RemoteInput.Builder("text").setLabel("Puerto (5 dígitos)").build()
         val intent = Intent(ctx, Receiver::class.java).setAction(ACTION_PORT)
         val pi = PendingIntent.getBroadcast(ctx, 2, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        val action = Notification.Action.Builder(null, "Escribir puerto", pi).addRemoteInput(input).build()
+        val action = Notification.Action.Builder(null, app.ocmobile.data.I18n.t("Escribir puerto"), pi).addRemoteInput(input).build()
         status.value = "Escribe el puerto en la notificación"
         note("Puerto de conexión", hint, ongoing = true, action = action)
     }
@@ -304,8 +304,8 @@ object WirelessAdb {
 
     private fun note(title: String, text: String, ongoing: Boolean = false, action: Notification.Action? = null, timeoutMs: Long = 0) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Depuración inalámbrica", NotificationManager.IMPORTANCE_HIGH))
+        run {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, app.ocmobile.data.I18n.t("Depuración inalámbrica"), NotificationManager.IMPORTANCE_HIGH))
         }
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b = Notification.Builder(ctx, CHANNEL)

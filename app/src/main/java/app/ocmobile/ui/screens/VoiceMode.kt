@@ -103,7 +103,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
         if (fish && speaker && text.isNotBlank() && app.ocmobile.data.FishTts.enabledCall) {
             talk = Talk.Speaking
             app.ocmobile.data.FishTts.speak(ctx.applicationContext, text, { if (talk == Talk.Speaking) { talk = Talk.Idle; listenNext() } }) { msg ->
-                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(ctx.applicationContext, app.ocmobile.data.I18n.t(msg), android.widget.Toast.LENGTH_LONG).show()
                 speak(text, fish = false)
             }
             return

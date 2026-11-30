@@ -34,7 +34,7 @@ fun FishDialog(onDismiss: () -> Unit) {
         onDismiss()
         if (FishTts.enabled) {
             FishTts.speak(ctx.applicationContext, "Hola, así sonaré al leer tus respuestas.", {}) { msg ->
-                android.widget.Toast.makeText(ctx.applicationContext, msg, android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(ctx.applicationContext, app.ocmobile.data.I18n.t(msg), android.widget.Toast.LENGTH_LONG).show()
             }
         }
     }) {

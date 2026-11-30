@@ -76,8 +76,8 @@ class ServerService : Service() {
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
-        if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "OpenCode server", NotificationManager.IMPORTANCE_LOW))
+        run {
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, app.ocmobile.data.I18n.t("OpenCode server"), NotificationManager.IMPORTANCE_LOW))
         }
     }
 
@@ -88,11 +88,11 @@ class ServerService : Service() {
         )
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat)
-            .setContentTitle("OpenCode")
-            .setContentText(text)
+            .setContentTitle(app.ocmobile.data.I18n.t("OpenCode"))
+            .setContentText(app.ocmobile.data.I18n.t(text))
             .setContentIntent(open)
             .setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+            .addAction(Notification.Action.Builder(null, app.ocmobile.data.I18n.t("Stop"), stop).build())
             .build()
     }
 }

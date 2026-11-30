@@ -427,7 +427,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             val title = session(id)?.displayTitle?.ifBlank { null } ?: "OpenCode"
             runCatching {
                 val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
-                if (nm.getNotificationChannel("replies") == null) nm.createNotificationChannel(android.app.NotificationChannel("replies", "Replies", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                nm.createNotificationChannel(android.app.NotificationChannel("replies", app.ocmobile.data.I18n.t("Replies"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
                 val open = android.app.PendingIntent.getActivity(
                     ctx, id.hashCode(), android.content.Intent(ctx, app.ocmobile.MainActivity::class.java).putExtra("session", id).addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
                     android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,

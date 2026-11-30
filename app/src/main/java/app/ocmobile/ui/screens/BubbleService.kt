@@ -67,7 +67,7 @@ class BubbleService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("bubble", "Burbuja de voz", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel("bubble", app.ocmobile.data.I18n.t("Burbuja de voz"), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(
             this, 1, Intent(this, BubbleService::class.java).setAction(STOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
@@ -75,7 +75,7 @@ class BubbleService : Service() {
         startForeground(
             7311,
             Notification.Builder(this, "bubble").setSmallIcon(app.ocmobile.R.drawable.ic_stat)
-                .setContentTitle("Voz de Destino activa").setContentText("Toca para apagarla")
+                .setContentTitle(app.ocmobile.data.I18n.t("Voz de Destino activa")).setContentText(app.ocmobile.data.I18n.t("Toca para apagarla"))
                 .setContentIntent(stop).setOngoing(true).build(),
         )
         running = this
@@ -162,7 +162,7 @@ class BubbleService : Service() {
 
     private fun stage(s: Stage) { ring?.stage = s }
 
-    private fun toast(msg: String) = Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show()
+    private fun toast(msg: String) = Toast.makeText(applicationContext, app.ocmobile.data.I18n.t(msg), Toast.LENGTH_LONG).show()
 
     private fun fail(msg: String) { stage(Stage.Error); toast(msg) }
 
