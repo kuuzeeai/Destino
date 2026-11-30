@@ -2,6 +2,7 @@ package app.ocmobile.data
 
 import android.annotation.SuppressLint
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import app.ocmobile.Graph
@@ -29,6 +30,19 @@ object Wake {
 
     /** Lo que activa: «oye nombre» si se exige el «Oye», o solo el nombre. */
     fun phrases(): List<String> = names().map { if (Graph.prefs.wakeOye) "oye $it" else it }
+
+    /** ¿Suena música o un vídeo? Entonces se pide «Oye» y se es más estricto. */
+    private fun mediaPlaying(): Boolean =
+        Graph.app.getSystemService(AudioManager::class.java)?.isMusicActive == true
+
+    /**
+     * Solo vale si lo oído es la frase casi sola (como mucho una palabra más). Una canción o un vídeo
+     * sueltan frases largas donde de vez en cuando cae el nombre: eso no debe activar.
+     */
+    private fun matches(heard: String, wanted: List<String>): Boolean {
+        val words = heard.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return wanted.any { p -> p in heard && words.size - p.split(' ').size <= 1 }
+    }
 
     /** Lo que Vosk puede reconocer: siempre las dos formas, para que «oye destino» no se confunda con otra cosa. */
     private fun grammar(): List<String> = names().flatMap { listOf(it, "oye $it") }
@@ -84,7 +98,7 @@ object Wake {
                     // solo el resultado final: los parciales se activan con demasiada facilidad
                     if (recognizer.acceptWaveForm(buf, n)) {
                         val heard = org.json.JSONObject(recognizer.result).optString("text")
-                        if (phrases.any { it in heard }) return@withContext
+                        if (matches(heard, if (mediaPlaying()) names().map { "oye $it" } else phrases)) return@withContext
                     }
                 }
             } finally {
