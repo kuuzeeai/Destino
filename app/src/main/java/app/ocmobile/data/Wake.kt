@@ -39,9 +39,9 @@ object Wake {
      * Solo vale si lo oído es la frase casi sola (como mucho una palabra más). Una canción o un vídeo
      * sueltan frases largas donde de vez en cuando cae el nombre: eso no debe activar.
      */
-    private fun matches(heard: String, wanted: List<String>): Boolean {
+    private fun matches(heard: String, wanted: List<String>, extra: Int = 1): Boolean {
         val words = heard.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
-        return wanted.any { p -> p in heard && words.size - p.split(' ').size <= 1 }
+        return wanted.any { p -> p in heard && words.size - p.split(' ').size <= extra }
     }
 
     /** Lo que Vosk puede reconocer: siempre las dos formas, para que «oye destino» no se confunda con otra cosa. */
@@ -75,9 +75,13 @@ object Wake {
         return Model(dir.absolutePath).also { model = it }
     }
 
-    /** Vuelve cuando oye la frase. Suelta el micrófono mientras hay una llamada. */
+    /**
+     * Vuelve cuando oye la frase. Suelta el micrófono mientras hay una llamada.
+     * [interrupt]: se usa mientras la burbuja habla, para cortarla diciendo el nombre; ahí la música que suena
+     * es la propia voz, así que no se exige «Oye», y se usa la fuente del micrófono con cancelación de eco.
+     */
     @SuppressLint("MissingPermission")
-    suspend fun await(onReady: () -> Unit) = withContext(Dispatchers.IO) {
+    suspend fun await(interrupt: Boolean = false, onReady: () -> Unit = {}) = withContext(Dispatchers.IO) {
         val m = load()
         withContext(Dispatchers.Main) { onReady() }
         while (true) {
@@ -86,7 +90,8 @@ object Wake {
             val phrases = phrases()
             val recognizer = Recognizer(m, 16000f, org.json.JSONArray(grammar() + "[unk]").toString())
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-            val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 12800))
+            val src = if (interrupt) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION
+            val rec = AudioRecord(src, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 12800))
             try {
                 check(rec.state == AudioRecord.STATE_INITIALIZED) { "No pude abrir el micrófono" }
                 rec.startRecording()
@@ -98,7 +103,9 @@ object Wake {
                     // solo el resultado final: los parciales se activan con demasiada facilidad
                     if (recognizer.acceptWaveForm(buf, n)) {
                         val heard = org.json.JSONObject(recognizer.result).optString("text")
-                        if (matches(heard, if (mediaPlaying()) names().map { "oye $it" } else phrases)) return@withContext
+                        val ok = if (interrupt) matches(heard, phrases, extra = 2)
+                        else matches(heard, if (mediaPlaying()) names().map { "oye $it" } else phrases)
+                        if (ok) return@withContext
                     }
                 }
             } finally {

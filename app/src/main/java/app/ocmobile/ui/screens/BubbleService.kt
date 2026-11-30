@@ -22,12 +22,15 @@ import android.view.WindowManager
 import android.widget.Toast
 import app.ocmobile.Graph
 import app.ocmobile.data.CHAT_DIR
+import app.ocmobile.data.Chat
 import app.ocmobile.data.FishTts
 import app.ocmobile.data.GroqListener
 import app.ocmobile.data.Sounds
 import app.ocmobile.data.Speech
 import app.ocmobile.data.Wake
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +57,8 @@ class BubbleService : Service() {
     private var session: String? = null
     private var wake: Job? = null
     private var talk: Job? = null
+    /** Lo que está sonando ahora; se completa cuando termina de hablar. */
+    private var saying: CompletableDeferred<Boolean>? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -75,8 +80,8 @@ class BubbleService : Service() {
         tts = TextToSpeech(applicationContext) { st ->
             if (st == TextToSpeech.SUCCESS) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
-                override fun onDone(id: String?) { scope.launch { spoken() } }
-                @Deprecated("api") override fun onError(id: String?) { scope.launch { spoken() } }
+                override fun onDone(id: String?) { scope.launch { saying?.complete(true) } }
+                @Deprecated("api") override fun onError(id: String?) { scope.launch { saying?.complete(true) } }
             })
         }
     }
@@ -180,12 +185,19 @@ class BubbleService : Service() {
                 if (chat.directory == null) chat.directory = Graph.chats.session(id)?.directory
                 runCatching { chat.load() }
                 val before = chat.messages.size
-                Graph.chats.send(applicationContext, id, text, emptyList())
+                Graph.chats.send(applicationContext, id, text, emptyList(), voice = VOICE_NOTE)
+                // mientras el agente trabaja, va leyendo en voz alta sus avances; al terminar, lee la respuesta final
+                var finished = false
+                val narrator = async { narrate(chat, before) { finished } }
                 withTimeoutOrNull(15_000) { Graph.chats.statuses.first { it[id] != null } }
                 withTimeoutOrNull(10 * 60_000) { Graph.chats.statuses.first { it[id] == null } }
                 delay(300)
-                val reply = chat.messages.drop(before).lastOrNull { !it.info.isUser }
-                speak(reply?.let { assistantText(it) }.orEmpty().ifBlank { reply?.info?.errorMessage.orEmpty() })
+                finished = true
+                if (!narrator.await()) {
+                    val err = chat.messages.drop(before).lastOrNull { !it.info.isUser }?.info?.errorMessage.orEmpty()
+                    if (err.isNotBlank()) say(err)
+                }
+                listen()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -194,27 +206,83 @@ class BubbleService : Service() {
         }
     }
 
-    private fun speak(text: String, fish: Boolean = true) {
-        if (text.isBlank()) { listen(); return }
-        stage(Stage.Speaking)
-        if (fish && FishTts.enabledCall) {
-            FishTts.speak(applicationContext, text, { spoken() }) { msg -> toast(msg); speak(text, fish = false) }
-            return
+    /**
+     * Lee en voz alta, una tras otra, las frases que el agente va escribiendo entre paso y paso (los avances).
+     * Un texto se lee cuando ya hay algo después (otra herramienta u otro texto); el último, cuando [finished].
+     * Los avances se acortan; la respuesta final se lee entera. Devuelve si leyó algo.
+     */
+    private suspend fun narrate(chat: Chat, before: Int, finished: () -> Boolean): Boolean {
+        val spoken = HashSet<String>()
+        while (true) {
+            val done = finished()
+            val parts = chat.messages.drop(before).filter { !it.info.isUser }.flatMap { it.parts.toList() }
+            val ready = if (done) parts else parts.dropLast(1)
+            val next = ready.firstOrNull { it.type == "text" && it.id !in spoken && it.text.isNotBlank() }
+            if (next != null) {
+                spoken += next.id
+                // la respuesta final (el último texto, ya terminada la tarea) se lee entera; los avances, acortados
+                say(if (done && next === parts.lastOrNull { it.type == "text" }) next.text else brief(next.text))
+                if (!finished()) stage(Stage.Thinking)
+            } else if (done) {
+                return spoken.isNotEmpty()
+            } else delay(500)
         }
-        val t = tts ?: run { stage(Stage.Idle); return }
-        val clean = text.replace(Regex("```[\\s\\S]*?```"), " Código omitido. ").replace(Regex("[`*#>_|]"), "").take(2500)
-        Speech.applyVoice(t, clean)
-        t.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "bubble")
     }
 
-    /** Terminó de hablar: vuelve a escuchar. */
-    private fun spoken() { if (ring?.stage == Stage.Speaking) listen() }
+    /** Las primeras frases de un avance, para que no se vuelva un discurso. */
+    private fun brief(t: String, max: Int = 260): String {
+        val s = t.trim()
+        if (s.length <= max) return s
+        val cut = s.take(max)
+        val end = maxOf(cut.lastIndexOf('.'), cut.lastIndexOf('!'), cut.lastIndexOf('?'), cut.lastIndexOf('\n'))
+        return if (end > 60) cut.take(end + 1) else cut
+    }
+
+    /** Habla y vuelve cuando termina. Mientras habla, decir el nombre la interrumpe (si la activación ya está lista). */
+    private suspend fun say(text: String) {
+        if (text.isBlank()) return
+        stage(Stage.Speaking)
+        val watch = if (Graph.prefs.wakeReady) scope.launch {
+            try {
+                Wake.await(interrupt = true)
+                interrupt()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                // sin interrupción por voz; sigue pudiéndose tocar la bola
+            }
+        } else null
+        try {
+            if (FishTts.enabledCall) {
+                val ok = CompletableDeferred<Boolean>().also { saying = it }
+                FishTts.speak(applicationContext, text, { ok.complete(true) }) { msg -> toast(msg); ok.complete(false) }
+                if (ok.await()) return
+            }
+            val t = tts ?: return
+            val clean = text.replace(Regex("```[\\s\\S]*?```"), " Código omitido. ").replace(Regex("[`*#>_|]"), "").take(2500)
+            val done = CompletableDeferred<Boolean>().also { saying = it }
+            Speech.applyVoice(t, clean)
+            t.speak(clean, TextToSpeech.QUEUE_FLUSH, null, "bubble")
+            done.await()
+        } finally {
+            watch?.cancel()
+            saying = null
+        }
+    }
+
+    /** Corta lo que está diciendo y se pone a escuchar; la tarea del agente sigue en segundo plano. */
+    private fun interrupt() {
+        talk?.cancel(); talk = null
+        FishTts.stop()
+        tts?.stop()
+        listen()
+    }
 
     private fun tapped() {
         when (ring?.stage) {
             Stage.Idle, Stage.Error -> listen()
             Stage.Listening -> listener.finish()
-            Stage.Speaking -> { stage(Stage.Idle); FishTts.stop(); tts?.stop(); listen() }
+            Stage.Speaking -> interrupt()
             else -> {}
         }
     }
@@ -263,6 +331,12 @@ class BubbleService : Service() {
     companion object {
         private const val STOP = "app.ocmobile.bubble.STOP"
         private const val WAKE = "app.ocmobile.bubble.WAKE"
+        /** Instrucción oculta para el agente cuando le hablas por la burbuja: frases cortas y avances habladas. */
+        private const val VOICE_NOTE = "The user is talking to you by voice and your text is read aloud. " +
+            "Reply in short, natural spoken sentences, with no markdown, lists, tables or code. " +
+            "During a task that takes several steps, write one short sentence before each step or group of steps " +
+            "saying what you are about to do or what you just found; each one is read aloud as a progress update. " +
+            "Keep the final answer brief."
         var running: BubbleService? = null
             private set
         fun wake(ctx: Context) {
