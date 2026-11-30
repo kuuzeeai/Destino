@@ -98,8 +98,12 @@ object PhoneBridge {
     // ---------- registration in OpenCode ----------
 
     /** Syncs the mcp.phone entry in the global config with the setting. Writes only if something changed. */
+    private var started = false
+
     suspend fun register() {
         if (Graph.devices.isRemote) return
+        // every time the app starts, both switches are off
+        if (!started) { started = true; Graph.prefs.aiScreen = false; Graph.prefs.aiAdb = false }
         val on = Graph.prefs.phoneTools
         val url = "http://127.0.0.1:$PORT/mcp"
         val cfgFile = Graph.paths.host("/root/.config/opencode/opencode.jsonc")
@@ -372,6 +376,14 @@ object PhoneBridge {
     }
 
     private val screenTools = setOf("ver_pantalla", "abrir_app", "tocar", "escribir", "deslizar", "atras", "inicio", "recientes", "listar_apps")
+
+    /** A new chat starts with both switches off. */
+    fun switchesOff() {
+        if (!Graph.prefs.aiScreen && !Graph.prefs.aiAdb) return
+        Graph.prefs.aiScreen = false
+        Graph.prefs.aiAdb = false
+        reload()
+    }
 
     /** OpenCode reads the tools and instructions when it connects, so connect again after a switch. */
     fun reload() {

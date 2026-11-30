@@ -190,6 +190,13 @@ private fun Shell(rt: RuntimeState) {
         if (Graph.prefs.onboarded && !Graph.prefs.loginSeen && Graph.prefs.signedIn.isBlank()) { kotlinx.coroutines.delay(500); nav.push(Route.Login) }
     }
 
+    // going from a chat to a new one switches the phone control off
+    val lastRoute = remember { arrayOfNulls<app.ocmobile.ui.Route>(1) }
+    LaunchedEffect(nav.current) {
+        if (nav.current == app.ocmobile.ui.Route.Home && lastRoute[0] is app.ocmobile.ui.Route.Chat) app.ocmobile.data.PhoneBridge.switchesOff()
+        lastRoute[0] = nav.current
+    }
+
     BackHandler(drawer.isOpen || nav.stack.size > 1 || nav.current != Route.Home) {
         if (drawer.isOpen) scope.launch { drawer.close() } else nav.pop()
     }
