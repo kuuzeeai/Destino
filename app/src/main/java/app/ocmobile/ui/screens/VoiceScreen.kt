@@ -39,9 +39,16 @@ fun VoiceScreen(nav: Nav) {
                 SettingsRow("Speech language", subtitle = Speech.label(), icon = Ic.Waveform, onClick = { dialog = "lang" })
                 SettingsRow("Reading voice", subtitle = if (prefs.ttsVoice.isBlank()) "The most natural one" else "Picked by you", icon = Ic.Volume, onClick = { dialog = "ttsVoice" })
             }
+            SectionLabel("Micrófono")
+            SettingsGroup {
+                SettingsRow("Sensibilidad", subtitle = when (prefs.micSens) { "1" -> "Normal"; "3" -> "Máxima: oye más lejos, capta más ruido"; else -> "Alta" }, icon = Ic.Mic, onClick = { dialog = "mic" })
+            }
             SectionLabel("Activación")
             SettingsGroup {
                 SettingsRow("Nombres", subtitle = app.ocmobile.data.Wake.phrases().joinToString(" · "), icon = Ic.Key, onClick = { dialog = "names" })
+                SettingsRow("Pedir «Oye»", subtitle = "Apagado: basta con decir el nombre", icon = Ic.Waveform, trailing = {
+                    OcSwitch(prefs.wakeOye) { prefs.wakeOye = it; BubbleService.running?.rearm() }
+                })
                 SettingsRow("Activar por voz", subtitle = "La primera vez descarga unos 40 MB", icon = Ic.Waveform, trailing = {
                     OcSwitch(prefs.wakeWord) { on ->
                         val mic = ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
@@ -78,5 +85,6 @@ fun VoiceScreen(nav: Nav) {
         "fish" -> FishDialog { dialog = null }
         "groq" -> GroqDialog { dialog = null }
         "names" -> WakeNamesDialog { dialog = null }
+        "mic" -> ChoiceDialog("Sensibilidad", listOf(Triple("1", "Normal", null), Triple("2", "Alta", null), Triple("3", "Máxima", null)), prefs.micSens, { prefs.micSens = it }) { dialog = null }
     }
 }

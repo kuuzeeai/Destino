@@ -166,6 +166,10 @@ class Prefs(ctx: Context) {
     var wakeName1 by str("wake_name1", "destino")
     var wakeName2 by str("wake_name2", "")
     var wakeReady by bool("wake_ready", false)
+    /** Exigir «Oye» antes del nombre; apagado = basta con decir el nombre. */
+    var wakeOye by bool("wake_oye", false)
+    /** Sensibilidad del micrófono en la llamada: 1 normal, 2 alta, 3 máxima. */
+    var micSens by str("mic_sens", "2")
     var fishVoice by str("fish_voice", "")
     var fishModel by str("fish_model", "")
     /** Dónde usa Fish Audio: lecturas de respuestas y llamadas (modo de voz). */

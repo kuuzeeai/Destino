@@ -27,7 +27,7 @@ fun WakeNamesDialog(onDismiss: () -> Unit) {
         onDismiss()
     }) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Txt("Di «Oye» y el nombre. Si uno no responde, escríbelo como una palabra parecida en español (Masha → macha).", size = 14.sp, color = Oc.c.textDim, lineHeight = 20.sp, raw = true)
+            Txt("Di el nombre (o «Oye» y el nombre, si activas esa opción). Si uno no responde, escríbelo como una palabra parecida en español (Masha → macha).", size = 14.sp, color = Oc.c.textDim, lineHeight = 20.sp, raw = true)
             OcTextField(one, { one = it }, placeholder = "Primer nombre")
             OcTextField(two, { two = it }, placeholder = "Segundo nombre (opcional)")
         }

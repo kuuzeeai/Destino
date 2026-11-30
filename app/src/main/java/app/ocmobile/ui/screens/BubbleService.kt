@@ -98,7 +98,7 @@ class BubbleService : Service() {
     private fun waitWake() {
         wake = scope.launch {
             try {
-                Wake.await { if (!Graph.prefs.wakeReady) { Graph.prefs.wakeReady = true; toast("Listo: di Oye Destino") } }
+                Wake.await { if (!Graph.prefs.wakeReady) { Graph.prefs.wakeReady = true; toast("Listo: di " + Wake.phrases().first()) } }
                 show(null)
             } catch (e: CancellationException) {
                 throw e

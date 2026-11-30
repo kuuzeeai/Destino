@@ -22,11 +22,16 @@ object Wake {
     private const val NAME = "vosk-model-small-es-0.42"
     private var model: Model? = null
 
-    fun phrases(): List<String> = listOf(Graph.prefs.wakeName1, Graph.prefs.wakeName2)
+    private fun names(): List<String> = listOf(Graph.prefs.wakeName1, Graph.prefs.wakeName2)
         .map { it.lowercase().replace(Regex("[^a-záéíóúüñ ]"), "").trim() }
         .filter { it.isNotEmpty() }
         .ifEmpty { listOf("destino") }
-        .map { "oye $it" }
+
+    /** Lo que activa: «oye nombre» si se exige el «Oye», o solo el nombre. */
+    fun phrases(): List<String> = names().map { if (Graph.prefs.wakeOye) "oye $it" else it }
+
+    /** Lo que Vosk puede reconocer: siempre las dos formas, para que «oye destino» no se confunda con otra cosa. */
+    private fun grammar(): List<String> = names().flatMap { listOf(it, "oye $it") }
 
     private fun load(): Model {
         model?.let { return it }
@@ -65,7 +70,7 @@ object Wake {
             coroutineContext.ensureActive()
             if (Sounds.inCall) { delay(500); continue }
             val phrases = phrases()
-            val recognizer = Recognizer(m, 16000f, org.json.JSONArray(phrases + "[unk]").toString())
+            val recognizer = Recognizer(m, 16000f, org.json.JSONArray(grammar() + "[unk]").toString())
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 12800))
             try {

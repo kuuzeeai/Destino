@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
 import app.ocmobile.Graph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -72,8 +73,19 @@ class GroqListener {
             MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, FRAME * 4),
         )
+        // Sensibilidad (Voice → Micrófono): 1 normal, 2 alta, 3 máxima. Más sensible = oye más lejos, pero también más ruido.
+        val lv = Graph.prefs.micSens.toIntOrNull()?.coerceIn(1, 3) ?: 2
+        val startFloor = doubleArrayOf(140.0, 70.0, 40.0)[lv - 1]
+        val talkFloor = doubleArrayOf(90.0, 45.0, 28.0)[lv - 1]
+        val startMul = doubleArrayOf(2.5, 2.0, 1.7)[lv - 1]
+        val talkMul = doubleArrayOf(1.8, 1.5, 1.3)[lv - 1]
+        // el control automático de ganancia del teléfono sube la voz lejana al grabar (si el aparato lo trae)
+        var agc: AutomaticGainControl? = null
         try {
             check(rec.state == AudioRecord.STATE_INITIALIZED) { "No pude abrir el micrófono" }
+            if (lv >= 2 && AutomaticGainControl.isAvailable()) {
+                agc = runCatching { AutomaticGainControl.create(rec.audioSessionId)?.also { it.enabled = true } }.getOrNull()
+            }
             rec.startRecording()
             val frame = ShortArray(FRAME)
             val before = ArrayDeque<ByteArray>() // un poco de audio previo para no cortar la primera sílaba
@@ -95,7 +107,7 @@ class GroqListener {
                 // Umbral adaptable: para empezar hay que superar bien el ruido; ya hablando basta con menos,
                 // así las sílabas bajas no cuentan como silencio. El ruido solo sube mientras NO hay voz.
                 if (noise < 0) noise = rms.coerceIn(30.0, 300.0)
-                val loud = rms > (if (started) maxOf(noise * 1.8, 90.0) else maxOf(noise * 2.5, 140.0))
+                val loud = rms > (if (started) maxOf(noise * talkMul, talkFloor) else maxOf(noise * startMul, startFloor))
                 noise = if (rms < noise) maxOf(rms, 30.0) else if (loud) noise else minOf(rms, noise * 1.02)
                 onLevel((rms / 4000).toFloat().coerceIn(0f, 1f))
 
@@ -127,16 +139,18 @@ class GroqListener {
             return if (started) out.toByteArray() else null
         } finally {
             runCatching { rec.stop() }
+            runCatching { agc?.release() }
             rec.release()
         }
     }
 
-    /** Sube el volumen si la voz quedó baja (hasta 6 veces); Whisper entiende mejor el audio fuerte. */
+    /** Sube el volumen si la voz quedó baja (hasta 6, 10 o 14 veces según la sensibilidad); Whisper entiende mejor el audio fuerte. */
     private fun boost(pcm: ByteArray): ByteArray {
         val s = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
         var peak = 1
         for (i in 0 until s.limit()) peak = maxOf(peak, abs(s.get(i).toInt()))
-        val gain = (26000f / peak).coerceIn(1f, 6f)
+        val most = floatArrayOf(6f, 10f, 14f)[(Graph.prefs.micSens.toIntOrNull() ?: 2).coerceIn(1, 3) - 1]
+        val gain = (26000f / peak).coerceIn(1f, most)
         if (gain < 1.2f) return pcm
         val out = ByteBuffer.allocate(pcm.size).order(ByteOrder.LITTLE_ENDIAN)
         for (i in 0 until s.limit()) out.putShort((s.get(i) * gain).toInt().coerceIn(-32768, 32767).toShort())
