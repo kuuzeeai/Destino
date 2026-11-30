@@ -417,6 +417,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             }
             return
         }
+        if (Sounds.quiet) return
         Graph.scope.launch {
             delay(400)
             val msg = chats[id]?.messages?.lastOrNull { !it.info.isUser }

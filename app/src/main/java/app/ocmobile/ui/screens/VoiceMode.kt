@@ -2,6 +2,7 @@ package app.ocmobile.ui.screens
 
 import app.ocmobile.ui.theme.screenBackdrop
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -158,6 +159,8 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
     listenNext = { listen() }
 
     DisposableEffect(Unit) {
+        app.ocmobile.data.Sounds.inCall = true
+        ctx.stopService(Intent(ctx, BubbleService::class.java))
         tts = TextToSpeech(ctx.applicationContext) { st ->
             if (st == TextToSpeech.SUCCESS) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
@@ -166,6 +169,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
             })
         }
         onDispose {
+            app.ocmobile.data.Sounds.inCall = false
             listener.cancel()
             tts?.stop(); tts?.shutdown(); app.ocmobile.data.FishTts.stop()
         }
@@ -210,6 +214,16 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
                     Txt(caption.takeLast(240), size = 16.sp, color = c.textDim, lineHeight = 22.sp, maxLines = 4, align = TextAlign.Center)
                 }
                 Spacer(Modifier.weight(1f))
+                Box(Modifier.tap {
+                    if (talk == Talk.Thinking) return@tap
+                    if (!android.provider.Settings.canDrawOverlays(ctx)) {
+                        ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
+                    } else if (granted) {
+                        val id = session
+                        close()
+                        BubbleService.start(ctx.applicationContext, id)
+                    }
+                }.padding(12.dp)) { Txt("Usar como burbuja", size = 16.sp, color = c.link) }
                 Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundBtn(if (speaker) Ic.Volume else Ic.VolumeOff, false) { speaker = !speaker; if (!speaker) { tts?.stop(); app.ocmobile.data.FishTts.stop() } }
                     Spacer(Modifier.weight(1f))

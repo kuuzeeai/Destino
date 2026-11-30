@@ -48,8 +48,13 @@ object Sounds {
     private val cache = HashMap<S, ShortArray>()
     @Volatile private var last = 0L
 
+    /** Durante una llamada (pantalla o burbuja) la app no suena. */
+    @Volatile var inCall = false
+    @Volatile var inBubble = false
+    val quiet: Boolean get() = inCall || inBubble
+
     fun play(s: S) {
-        if (!Graph.prefs.sounds) return
+        if (!Graph.prefs.sounds || quiet) return
         // two sounds in the same instant would only clash
         val now = System.currentTimeMillis()
         if (now - last < 60) return
