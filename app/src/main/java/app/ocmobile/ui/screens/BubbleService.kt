@@ -294,9 +294,9 @@ private class RingView(ctx: Context) : View(ctx) {
             Stage.Speaking -> 0.95f
             Stage.Error -> 0.7f
         }
-        paint.strokeWidth = s * 0.028f
+        paint.strokeWidth = s * 0.02f
         val n = 56
-        val r0 = s * 0.26f
+        val r0 = s * 0.19f // las rayas nacen más adentro; el borde exterior queda donde estaba (0,26 + largo)
         val shake = if (stage == Stage.Error) sin(ph * 24 * PI).toFloat() * s * 0.02f else 0f
         for (i in 0 until n) {
             val a = i * 2 * PI / n
@@ -311,7 +311,7 @@ private class RingView(ctx: Context) : View(ctx) {
             paint.color = if (stage == Stage.Error) 0xE5484D else 0x1677FF
             val dim = if (stage == Stage.Thinking) 0.35f + 0.65f * glow else 1f
             paint.alpha = (alpha * dim * 255).toInt()
-            val r1 = r0 + s * 0.2f * k
+            val r1 = s * 0.26f + s * 0.2f * k
             val c = cos(a).toFloat()
             val q = sin(a).toFloat()
             canvas.drawLine(cx + shake + c * r0, cy + q * r0, cx + shake + c * r1, cy + q * r1, paint)

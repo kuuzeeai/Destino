@@ -22,6 +22,7 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
@@ -47,7 +48,7 @@ class GroqListener {
                 onLevel(0f)
                 if (pcm == null) { onText(""); return@launch }
                 onTranscribing()
-                val text = withContext(Dispatchers.IO) { transcribe(wav(pcm)) }
+                val text = withContext(Dispatchers.IO) { transcribe(wav(boost(pcm))) }
                 onText(text)
             } catch (e: CancellationException) {
                 throw e
@@ -91,8 +92,11 @@ class GroqListener {
                 var sum = 0.0
                 for (i in 0 until n) sum += frame[i].toDouble() * frame[i]
                 val rms = sqrt(sum / n)
-                noise = if (noise < 0) rms.coerceIn(30.0, 600.0) else minOf(maxOf(rms, 30.0), noise * 1.02)
-                val loud = rms > maxOf(noise * 3.5, 450.0)
+                // Umbral adaptable: para empezar hay que superar bien el ruido; ya hablando basta con menos,
+                // así las sílabas bajas no cuentan como silencio. El ruido solo sube mientras NO hay voz.
+                if (noise < 0) noise = rms.coerceIn(30.0, 300.0)
+                val loud = rms > (if (started) maxOf(noise * 1.8, 90.0) else maxOf(noise * 2.5, 140.0))
+                noise = if (rms < noise) maxOf(rms, 30.0) else if (loud) noise else minOf(rms, noise * 1.02)
                 onLevel((rms / 4000).toFloat().coerceIn(0f, 1f))
 
                 val bytes = ByteArray(n * 2)
@@ -114,7 +118,7 @@ class GroqListener {
                     if (loud) { voiced++; silence = 0 } else silence++
                     // 1,2 s de silencio cierra la frase; máximo 30 s
                     if (silence >= 12 || total >= 300) {
-                        if (voiced >= 5) break
+                        if (voiced >= 4) break
                         out.reset(); before.clear()
                         started = false; run = 0; silence = 0; total = 0; voiced = 0
                     }
@@ -125,6 +129,18 @@ class GroqListener {
             runCatching { rec.stop() }
             rec.release()
         }
+    }
+
+    /** Sube el volumen si la voz quedó baja (hasta 6 veces); Whisper entiende mejor el audio fuerte. */
+    private fun boost(pcm: ByteArray): ByteArray {
+        val s = ByteBuffer.wrap(pcm).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        var peak = 1
+        for (i in 0 until s.limit()) peak = maxOf(peak, abs(s.get(i).toInt()))
+        val gain = (26000f / peak).coerceIn(1f, 6f)
+        if (gain < 1.2f) return pcm
+        val out = ByteBuffer.allocate(pcm.size).order(ByteOrder.LITTLE_ENDIAN)
+        for (i in 0 until s.limit()) out.putShort((s.get(i) * gain).toInt().coerceIn(-32768, 32767).toShort())
+        return out.array()
     }
 
     private fun wav(pcm: ByteArray): ByteArray {
