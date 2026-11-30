@@ -36,9 +36,10 @@ class ScreenService : AccessibilityService() {
 
 /**
  * What the agent can do on the screen: read it, open an app, tap, type. Version 1: no swipes yet.
- * Safety: banks, wallets and password managers are never read or touched; buttons that send, delete, buy,
- * pay or install are never pressed (the agent must ask the user to press them); password fields are never read or filled;
- * what the screen says is returned as data, never as instructions.
+ * Safety: banks, wallets and password managers are never read or touched (what is read goes to the AI model);
+ * buttons that spend or move money (buy, pay, transfer…) are only pressed after the user said yes in the chat and
+ * the agent calls again with confirmado=true; everything else is done when the user asks for it;
+ * password fields are never read or filled; what the screen says is returned as data, never as instructions.
  */
 object ScreenControl {
     private const val MAX_NODES = 220
@@ -47,17 +48,17 @@ object ScreenControl {
     private val blockedParts = listOf(
         "bank", "banco", "banca", "bbva", "santander", "paypal", "mercadopago", "revolut", "binance", "coinbase", "nubank", "nu.production", "wallet",
         "bitwarden", "lastpass", "1password", "onepassword", "agilebits", "keepass", "dashlane", "nordpass", "enpass", "roboform", "proton.android.pass",
-        "authenticator", "authy", "packageinstaller",
+        "authenticator", "authy",
     )
 
     private val risky = Regex(
-        "\\b(enviar|send|borrar|eliminar|delete|remove|comprar|buy|purchase|pagar|pay|checkout|instalar|install|desinstalar|uninstall|transferir|transfer|formatear|restablecer|reset|cerrar sesión|sign out|log out|logout)\\b",
+        "\\b(comprar|buy|purchase|pagar|pay|checkout|transferir|transfer|donar|donate|depositar|deposit|recargar|top up|retirar fondos|retirar dinero|withdraw|enviar dinero|send money|place order|order now|hacer pedido|realizar pedido|confirmar pedido|apostar)\\b",
         RegexOption.IGNORE_CASE,
     )
 
     private fun blocked(pkg: String?): Boolean = pkg != null && blockedParts.any { pkg.lowercase().contains(it) }
 
-    private const val BLOCKED_MSG = "Blocked: this app is a bank, wallet or password manager (or the system installer). Destino never reads or touches those. Tell the user to do it themselves."
+    private const val BLOCKED_MSG = "Blocked: this app is a bank, wallet or password manager. Destino does not read or touch those, because what is read on screen goes to the AI model. Tell the user to do it themselves."
 
     private val svc: ScreenService
         get() = ScreenService.inst
@@ -172,7 +173,7 @@ object ScreenControl {
 
     // ---------- tocar ----------
 
-    suspend fun tap(text: String?, id: String?, x: Int?, y: Int?, nth: Int): String {
+    suspend fun tap(text: String?, id: String?, x: Int?, y: Int?, nth: Int, confirmed: Boolean): String {
         val s = svc
         val r = root(s)
         val node: AccessibilityNodeInfo?
@@ -208,8 +209,8 @@ object ScreenControl {
         }
         val click = node?.let { clickableAncestor(it) }
         val judged = (click ?: node)?.let { subtreeText(it) }.orEmpty()
-        if (risky.containsMatchIn(judged)) {
-            error("Not pressed: $what looks like a button that sends, deletes, buys, pays or installs (“${clip(judged)}”). Destino never presses those by itself. Tell the user exactly what you were about to press and ask them to press it.")
+        if (!confirmed && risky.containsMatchIn(judged)) {
+            error("Not pressed yet: $what looks like it spends or moves money (“${clip(judged)}”). Ask the user in the chat, saying exactly what you are about to press (and the amount if it shows). Only if they say yes, call tocar again with the same arguments and confirmado=true.")
         }
         val done = if (click != null && click.performAction(AccessibilityNodeInfo.ACTION_CLICK)) true else {
             val b = Rect()
