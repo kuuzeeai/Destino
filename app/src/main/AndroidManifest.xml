@@ -348,6 +348,7 @@
         <receiver android:name=".data.Updater$Receiver" android:exported="false" />
         <receiver android:name=".data.PhoneBridge$Reminder" android:exported="false" />
         <receiver android:name=".data.LiveNotify$Action" android:exported="false" />
+        <receiver android:name=".data.WirelessAdb$Receiver" android:exported="false" />
 
         <service
             android:name=".runtime.ServerService"

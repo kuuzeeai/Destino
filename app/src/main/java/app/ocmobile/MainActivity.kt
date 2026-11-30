@@ -46,6 +46,7 @@ class MainActivity : ComponentActivity() {
         if (Graph.prefs.wakeWord && app.ocmobile.ui.screens.BubbleService.running == null && android.provider.Settings.canDrawOverlays(this)) {
             app.ocmobile.ui.screens.BubbleService.wake(applicationContext)
         }
+        app.ocmobile.data.WirelessAdb.onAppOpen()
         // Android may have killed the server in the background: start it again unless it was stopped by hand.
         val s = Graph.runtime.state.value
         if (Graph.prefs.autoStartServer && !Graph.runtime.userStopped && (s is app.ocmobile.runtime.RuntimeState.Crashed || s is app.ocmobile.runtime.RuntimeState.Stopped)) Graph.runtime.startServer()

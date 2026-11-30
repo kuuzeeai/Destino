@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +32,7 @@ import app.ocmobile.api.str
 import app.ocmobile.data.ActionLog
 import app.ocmobile.data.PhoneBridge
 import app.ocmobile.data.ScreenControl
+import app.ocmobile.data.WirelessAdb
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
 import app.ocmobile.ui.components.OcDialog
@@ -60,6 +62,8 @@ fun PhoneToolsScreen(nav: Nav) {
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { rev++ }
     var screenOn by remember { mutableStateOf(ScreenControl.isEnabled(ctx)) }
     var showLog by remember { mutableStateOf(false) }
+    val adbStatus by WirelessAdb.status.collectAsState()
+    LaunchedEffect(Unit) { WirelessAdb.check() }
     LaunchedEffect(Unit) { while (true) { screenOn = ScreenControl.isEnabled(ctx); kotlinx.coroutines.delay(1000) } }
     val off = prefs.phoneToolsOff.split(',').filter { it.isNotBlank() }.toSet()
 
@@ -86,6 +90,16 @@ fun PhoneToolsScreen(nav: Nav) {
                     "Screen control", icon = Ic.Phone, chevron = true,
                     subtitle = if (screenOn) "On · the agent can read the screen, tap, type and swipe" else "Off · turn it on in Android's Accessibility settings",
                     onClick = { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                )
+                SettingsRow(
+                    "Wireless debugging", icon = Ic.Phone, chevron = true,
+                    subtitle = if (prefs.adbPaired) adbStatus else "Not set up · tap to pair",
+                    onClick = { WirelessAdb.onTap(ctx) },
+                )
+                if (prefs.adbPaired) SettingsRow(
+                    "Pair again", icon = Ic.Phone, chevron = true,
+                    subtitle = "Use a new code, for example on another phone or Wi-Fi",
+                    onClick = { WirelessAdb.startPairing(ctx) },
                 )
                 SettingsRow("Action log", icon = Ic.Phone, chevron = true, subtitle = "What the agent did on the screen", onClick = { showLog = true })
                 if (!located) SettingsRow("Allow location", subtitle = "Needed for the location tool", icon = Ic.Pin, chevron = true, onClick = {
