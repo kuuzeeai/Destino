@@ -169,7 +169,7 @@ class BubbleService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun addRing() {
         val wm = getSystemService(WindowManager::class.java)
-        val size = (96 * resources.displayMetrics.density).toInt()
+        val size = (68 * resources.displayMetrics.density).toInt()
         val lp = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
@@ -224,18 +224,13 @@ private class RingView(ctx: Context) : View(ctx) {
         val cx = width / 2f
         val cy = height / 2f
         val alpha = when (stage) {
-            Stage.Idle -> 0.35f
+            Stage.Idle -> 0.55f
             Stage.Listening -> 0.85f
             Stage.Thinking -> 0.6f
             Stage.Speaking -> 0.95f
             Stage.Error -> 0.7f
         }
-        paint.style = Paint.Style.FILL
-        paint.color = 0xFFFFFF
-        paint.alpha = (alpha * 170).toInt()
-        canvas.drawCircle(cx, cy, s * 0.48f, paint)
-
-        paint.strokeWidth = s * 0.022f
+        paint.strokeWidth = s * 0.028f
         val n = 56
         val r0 = s * 0.26f
         val shake = if (stage == Stage.Error) sin(ph * 24 * PI).toFloat() * s * 0.02f else 0f
