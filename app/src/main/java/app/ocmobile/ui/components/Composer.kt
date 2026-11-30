@@ -560,6 +560,9 @@ private fun AddSheet(
                         SettingsRow("Plan mode", icon = Ic.ListCheck, circleIcon = true, trailing = {
                             OcSwitch(prefs.agent == "plan") { prefs.agent = if (it) "plan" else "build" }
                         })
+                        SettingsRow("Light mode", icon = Ic.Sparkle, circleIcon = true, trailing = {
+                            OcSwitch(prefs.agent == "ligero") { prefs.agent = if (it) "ligero" else "build" }
+                        })
                         SettingsRow("Accessibility", icon = Ic.Phone, circleIcon = true, trailing = {
                             OcSwitch(prefs.aiScreen) { prefs.aiScreen = it; app.ocmobile.data.PhoneBridge.reload() }
                         })

@@ -377,8 +377,40 @@ object PhoneBridge {
 
     private val screenTools = setOf("ver_pantalla", "abrir_app", "tocar", "escribir", "deslizar", "atras", "inicio", "recientes", "listar_apps")
 
-    /** A new chat starts with both switches off. */
+    const val LIGHT = "ligero"
+    private var lightReady = false
+    private var lightStarted = false
+
+    private const val LIGHT_PROMPT = "You are a helpful assistant on the user's Android phone. Reply in the user's language, briefly and clearly. " +
+        "Use a tool only when the request needs it, and check the result. Ask before deleting anything or spending money. " +
+        "For programming work, suggest turning off light mode."
+
+    /** Adds the light agent to OpenCode: a short prompt and few tools, so each message costs less. */
+    suspend fun ensureLight() {
+        if (Graph.devices.isRemote) return
+        val cfgFile = Graph.paths.host("/root/.config/opencode/opencode.jsonc")
+        val exists = runCatching { org.json.JSONObject(cfgFile.readText()).optJSONObject("agent")?.has(LIGHT) }.getOrNull() == true
+        lightReady = exists || runCatching {
+            Graph.api.patchGlobalConfig(buildJsonObject {
+                putJsonObject("agent") {
+                    putJsonObject(LIGHT) {
+                        put("mode", "primary")
+                        put("description", "Light mode: chat and phone actions with fewer tokens")
+                        put("prompt", LIGHT_PROMPT)
+                        putJsonObject("tools") {
+                            listOf("write", "edit", "patch", "apply_patch", "multiedit", "glob", "grep", "list", "lsp", "task", "todowrite", "todoread", "webfetch", "websearch", "codesearch")
+                                .forEach { put(it, false) }
+                        }
+                    }
+                }
+            })
+        }.isSuccess
+        if (lightReady && !lightStarted) { lightStarted = true; Graph.prefs.agent = LIGHT }
+    }
+
+    /** A new chat starts with light mode on and the phone switches off. */
     fun switchesOff() {
+        if (lightReady && !Graph.devices.isRemote) Graph.prefs.agent = LIGHT
         if (!Graph.prefs.aiScreen && !Graph.prefs.aiAdb) return
         Graph.prefs.aiScreen = false
         Graph.prefs.aiAdb = false
