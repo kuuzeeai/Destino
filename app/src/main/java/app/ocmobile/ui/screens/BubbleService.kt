@@ -24,7 +24,9 @@ import app.ocmobile.Graph
 import app.ocmobile.data.CHAT_DIR
 import app.ocmobile.data.Chat
 import app.ocmobile.data.FishTts
+import app.ocmobile.data.ActionLog
 import app.ocmobile.data.GroqListener
+import app.ocmobile.data.ScreenControl
 import app.ocmobile.data.Sounds
 import app.ocmobile.data.Speech
 import app.ocmobile.data.Wake
@@ -278,11 +280,26 @@ class BubbleService : Service() {
         listen()
     }
 
+    /** Stop: aborts what the agent is doing and blocks the screen tools until the user's next message. */
+    private fun stopAgent() {
+        ScreenControl.halted = true
+        ActionLog.add("STOP: the user stopped the agent from the bubble")
+        val id = session
+        talk?.cancel(); talk = null
+        FishTts.stop()
+        tts?.stop()
+        toast("Detenido")
+        if (id != null) scope.launch { runCatching { Graph.api.abort(id, Graph.chats.chat(id).directory) } }
+        listen()
+    }
+
     private fun tapped() {
         when (ring?.stage) {
             Stage.Idle, Stage.Error -> listen()
             Stage.Listening -> listener.finish()
             Stage.Speaking -> interrupt()
+            // mientras el agente trabaja, tocar la bola lo detiene todo
+            Stage.Thinking -> if (talk?.isActive == true) stopAgent()
             else -> {}
         }
     }

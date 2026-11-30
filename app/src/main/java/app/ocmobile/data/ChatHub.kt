@@ -311,6 +311,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
 
     suspend fun send(ctx: Context, sessionId: String, text: String, atts: List<Attachment>, keepParts: List<JsonObject> = emptyList(), voice: String? = null) {
         Sounds.play(Sounds.S.Send)
+        ScreenControl.halted = false // a new message from the user lifts the stop pressed on the bubble
         val dir = session(sessionId)?.directory
         val ruleKey = prefs.permissionMode + "/" + prefs.memoryOn(sessionId) + "/" + prefs.memoryEnabled + "/" + Team.mode + Team.always.sorted() + Team.pool + prefs.teamMembers.hashCode()
         if (ruled[sessionId] != ruleKey) runCatching {

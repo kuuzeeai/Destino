@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -27,10 +28,12 @@ import androidx.compose.ui.unit.sp
 import app.ocmobile.Graph
 import app.ocmobile.api.obj
 import app.ocmobile.api.str
+import app.ocmobile.data.ActionLog
 import app.ocmobile.data.PhoneBridge
 import app.ocmobile.data.ScreenControl
 import app.ocmobile.ui.Nav
 import app.ocmobile.ui.components.IconBtn
+import app.ocmobile.ui.components.OcDialog
 import app.ocmobile.ui.components.OcSwitch
 import app.ocmobile.ui.components.SectionLabel
 import app.ocmobile.ui.components.SettingsGroup
@@ -56,6 +59,7 @@ fun PhoneToolsScreen(nav: Nav) {
     val located = ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { rev++ }
     var screenOn by remember { mutableStateOf(ScreenControl.isEnabled(ctx)) }
+    var showLog by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { while (true) { screenOn = ScreenControl.isEnabled(ctx); kotlinx.coroutines.delay(1000) } }
     val off = prefs.phoneToolsOff.split(',').filter { it.isNotBlank() }.toSet()
 
@@ -80,9 +84,10 @@ fun PhoneToolsScreen(nav: Nav) {
                 )
                 SettingsRow(
                     "Screen control", icon = Ic.Phone, chevron = true,
-                    subtitle = if (screenOn) "On · the agent can read the screen, tap and type" else "Off · turn it on in Android's Accessibility settings",
+                    subtitle = if (screenOn) "On · the agent can read the screen, tap, type and swipe" else "Off · turn it on in Android's Accessibility settings",
                     onClick = { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) },
                 )
+                SettingsRow("Action log", icon = Ic.Phone, chevron = true, subtitle = "What the agent did on the screen", onClick = { showLog = true })
                 if (!located) SettingsRow("Allow location", subtitle = "Needed for the location tool", icon = Ic.Pin, chevron = true, onClick = {
                     askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                 })
@@ -99,6 +104,18 @@ fun PhoneToolsScreen(nav: Nav) {
                 Txt(
                     "Try: “remind me in 20 minutes to stretch”, “take a photo of the board and turn it into notes”, “save the report to Downloads”.\n\nCamera, alarm, clipboard and links work while the app is open: Android doesn't let apps do that from the background.",
                     Modifier.padding(20.dp), size = 13.sp, color = c.textDim, lineHeight = 19.sp,
+                )
+            }
+        }
+    }
+
+    if (showLog) {
+        val lines = remember { ActionLog.recent(40) }
+        OcDialog("Action log", { showLog = false }, confirmText = "Clear", onConfirm = { ActionLog.clear(); showLog = false }, dismissText = "Close") {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                Txt(
+                    if (lines.isEmpty()) "Nothing yet." else lines.joinToString("\n"),
+                    size = 12.sp, color = c.textDim, lineHeight = 17.sp, raw = true,
                 )
             }
         }
