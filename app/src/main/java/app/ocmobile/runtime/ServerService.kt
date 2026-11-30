@@ -51,6 +51,7 @@ class ServerService : Service() {
             job = scope.launch {
                 launch {
                     Graph.runtime.state.collect { s ->
+                        if (s is RuntimeState.Running) app.ocmobile.data.WirelessAdb.onAppOpen()
                         val text = when (s) {
                             is RuntimeState.Running -> "OpenCode ${s.version} · localhost:${Graph.prefs.serverPort}"
                             is RuntimeState.Crashed -> "Server crashed"

@@ -43,14 +43,16 @@ object WirelessAdb {
     private const val PAIR_TYPE = "_adb-tls-pairing._tcp"
     private const val CONNECT_TYPE = "_adb-tls-connect._tcp"
     private const val ACTION_CODE = "app.ocmobile.ADB_CODE"
+    private const val ACTION_PORT = "app.ocmobile.ADB_PORT"
     private const val HOST = "127.0.0.1"
     private const val ADB = "/usr/bin/adb"
 
     /** One line for the Phone tools row. */
-    val status = MutableStateFlow("Not connected")
+    val status = MutableStateFlow("No conectada")
     val connected = MutableStateFlow(false)
 
     private val ctx get() = Graph.app
+    private val ipPort = Regex("""\b(\d{1,3}(?:\.\d{1,3}){3}):(\d{4,5})\b""")
     private val lock = Mutex()
     private var server: Process? = null
     private var pairing: Job? = null
@@ -71,15 +73,15 @@ object WirelessAdb {
         openDeveloperSettings(from)
         pairing = Graph.scope.launch(Dispatchers.IO) {
             if (!ensureAdb()) return@launch
-            status.value = "Open “Pair device with pairing code”"
-            note("Wireless debugging", "Turn on Wireless debugging, then tap “Pair device with pairing code”.", ongoing = true)
+            status.value = "Abre «Vincular dispositivo con código»"
+            note("Depuración inalámbrica", "Activa la depuración inalámbrica y toca «Vincular dispositivo con código».", ongoing = true)
             val port = discover(PAIR_TYPE, 180_000)
             if (port == null) {
-                status.value = "Pairing dialog not found. Try again"
-                note("Wireless debugging", "I did not see the pairing dialog. Tap the row in Phone tools to try again.")
+                status.value = "No encontré el cuadro de vincular. Intenta de nuevo"
+                note("Depuración inalámbrica", "No vi el cuadro de vincular. Toca la fila en Herramientas del teléfono para intentarlo otra vez.")
                 return@launch
             }
-            status.value = "Type the code in the notification"
+            status.value = "Escribe el código en la notificación"
             askCode(port)
         }
     }
@@ -88,7 +90,7 @@ object WirelessAdb {
         Graph.scope.launch(Dispatchers.IO) {
             lock.withLock {
                 if (!ensureAdb()) return@withLock
-                if (!connect() && from != null) openDeveloperSettings(from)
+                if (!connect(user = true) && from != null) openDeveloperSettings(from)
             }
         }
     }
@@ -105,81 +107,145 @@ object WirelessAdb {
         val now = System.currentTimeMillis()
         if (now - lastTry < 20_000) return
         lastTry = now
-        Graph.scope.launch(Dispatchers.IO) { lock.withLock { if (!refresh()) connect() } }
+        Graph.scope.launch(Dispatchers.IO) { lock.withLock { if (!refresh()) connect(user = false) } }
     }
 
     // ---------- the notification with the code ----------
 
-    private fun askCode(port: Int, hint: String = "Type the 6-digit code shown in the dialog.") {
-        val input = RemoteInput.Builder("code").setLabel("6-digit code").build()
+    private fun askCode(port: Int, hint: String = "Escribe el código de 6 dígitos que sale en el cuadro.") {
+        val input = RemoteInput.Builder("text").setLabel("Código de 6 dígitos").build()
         val intent = Intent(ctx, Receiver::class.java).setAction(ACTION_CODE).putExtra("port", port)
         val pi = PendingIntent.getBroadcast(ctx, 1, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
-        val action = Notification.Action.Builder(null, "Type code", pi).addRemoteInput(input).build()
-        note("Pairing code", hint, ongoing = true, action = action)
+        val action = Notification.Action.Builder(null, "Escribir código", pi).addRemoteInput(input).build()
+        note("Código de vinculación", hint, ongoing = true, action = action)
+    }
+
+    /** Last resort: the user types the port that Android shows next to the IP address. */
+    private fun askPort(hint: String = "Escribe el puerto que sale junto a la dirección IP en Depuración inalámbrica.") {
+        val input = RemoteInput.Builder("text").setLabel("Puerto (5 dígitos)").build()
+        val intent = Intent(ctx, Receiver::class.java).setAction(ACTION_PORT)
+        val pi = PendingIntent.getBroadcast(ctx, 2, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+        val action = Notification.Action.Builder(null, "Escribir puerto", pi).addRemoteInput(input).build()
+        status.value = "Escribe el puerto en la notificación"
+        note("Puerto de conexión", hint, ongoing = true, action = action)
     }
 
     class Receiver : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
+            val typed = RemoteInput.getResultsFromIntent(i)?.getCharSequence("text")?.toString().orEmpty().filter { it.isDigit() }
+            if (i.action == ACTION_PORT) {
+                val port = typed.toIntOrNull() ?: 0
+                if (port !in 1024..65535) { askPort("Ese puerto no es válido. Escribe solo los números."); return }
+                note("Depuración inalámbrica", "Conectando…", ongoing = true)
+                Graph.scope.launch(Dispatchers.IO) { lock.withLock { if (ensureAdb()) connectTo(port, user = true) } }
+                return
+            }
             val port = i.getIntExtra("port", 0)
-            val code = RemoteInput.getResultsFromIntent(i)?.getCharSequence("code")?.toString().orEmpty().filter { it.isDigit() }
             if (port == 0) return
-            if (code.length != 6) { askCode(port, "The code has 6 digits. Try again."); return }
-            note("Wireless debugging", "Pairing…", ongoing = true)
-            Graph.scope.launch(Dispatchers.IO) { lock.withLock { pairWith(port, code) } }
+            if (typed.length != 6) { askCode(port, "El código tiene 6 dígitos. Inténtalo otra vez."); return }
+            note("Depuración inalámbrica", "Vinculando…", ongoing = true)
+            Graph.scope.launch(Dispatchers.IO) { lock.withLock { pairWith(port, typed) } }
         }
     }
 
     private suspend fun pairWith(port: Int, code: String) {
-        status.value = "Pairing…"
+        status.value = "Vinculando…"
         startServer()
         val out = guest("$ADB pair $HOST:$port $code", 40).second
         if (!out.contains("Successfully paired", ignoreCase = true)) {
-            status.value = "Pairing failed. Try again"
-            note("Pairing failed", out.lines().lastOrNull { it.isNotBlank() }?.take(120) ?: "No answer from adb.")
+            status.value = "No se pudo vincular. Intenta de nuevo"
+            note("No se pudo vincular", out.lines().lastOrNull { it.isNotBlank() }?.take(120) ?: "adb no respondió.")
             return
         }
         Graph.prefs.adbPaired = true
         // the pairing dialog closes by itself; the connection port shows up a moment later
         delay(1500)
-        connect()
+        connect(user = true)
     }
 
     // ---------- adb ----------
 
-    /** Looks for the connection port and runs `adb connect`. */
-    private suspend fun connect(): Boolean {
-        status.value = "Connecting…"
+    /**
+     * Finds the connection port and connects. Android changes it often and sometimes announces it late, so when the
+     * user asked for it there are four ways, in this order: read it from the screen they are on, look for it on the
+     * network three times, open Wireless debugging and read it there (needs Screen control), and ask them to type it.
+     * When the app reconnects by itself ([user] = false) it tries once, quietly.
+     */
+    private suspend fun connect(user: Boolean): Boolean {
+        status.value = "Conectando…"
         startServer()
-        val port = discover(CONNECT_TYPE, 8_000)
+        var port: Int? = if (user) readPort() else null
+        val tries = if (user) 3 else 1
+        var n = 1
+        while (port == null && n <= tries) {
+            if (n > 1) status.value = "Buscando el puerto… (intento $n de $tries)"
+            port = discover(CONNECT_TYPE, if (user) 15_000 else 8_000)
+            n++
+        }
+        if (port == null && user) {
+            status.value = "Leyendo el puerto de la pantalla…"
+            port = portFromSettings()
+        }
         if (port == null) {
-            setConnected(false, "Turn on Wireless debugging (needs Wi-Fi)")
-            note("Wireless debugging", "Not connected. Turn on Wireless debugging in Developer options, with Wi-Fi on.", timeoutMs = 15_000)
+            setConnected(false, if (user) "No conectada" else "No conectada · activa la depuración inalámbrica")
+            if (user) askPort()
             return false
         }
+        return connectTo(port, user)
+    }
+
+    private suspend fun connectTo(port: Int, user: Boolean): Boolean {
+        startServer()
         guest("$ADB disconnect >/dev/null 2>&1; $ADB connect $HOST:$port", 30)
         val ok = refresh()
-        if (ok) note("Wireless debugging connected", "The agent can use adb now.", timeoutMs = 6_000)
-        else note("Wireless debugging", "Could not connect. Pair again from Phone tools.", timeoutMs = 15_000)
+        if (user) {
+            if (ok) note("Depuración inalámbrica conectada", "Ya puedes pedirle al agente que use adb.", timeoutMs = 6_000)
+            else note("Depuración inalámbrica", "No pude conectar. Vincula de nuevo desde Herramientas del teléfono.", timeoutMs = 15_000)
+        }
         return ok
+    }
+
+    /** The port from the screen the user is on now, if it is the Wireless debugging page. No navigation. */
+    private fun readPort(): Int? {
+        if (ScreenService.inst == null) return null
+        return runCatching { ipPort.find(ScreenControl.screen())?.groupValues?.get(2)?.toIntOrNull() }.getOrNull()
+    }
+
+    /** Opens Developer options, goes into Wireless debugging and reads the port; then brings the app back. */
+    private suspend fun portFromSettings(): Int? {
+        if (ScreenService.inst == null) return null
+        openDeveloperSettings(ctx)
+        delay(1200)
+        var port = readPort()
+        if (port == null) {
+            for (label in listOf("Depuración inalámbrica", "Depuración por Wi-Fi", "Wireless debugging")) {
+                if (runCatching { ScreenControl.tap(label, null, null, null, 1, false) }.isFailure) continue
+                delay(1200)
+                port = readPort()
+                if (port != null) break
+            }
+        }
+        runCatching { ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+        return port
     }
 
     private suspend fun refresh(): Boolean {
         startServer()
         val out = guest("$ADB devices", 20).second
         val ok = out.lines().any { !it.startsWith("List") && Regex("\\sdevice\\s*$").containsMatchIn(it) }
-        setConnected(ok, if (ok) "Connected" else "Not connected")
+        setConnected(ok, if (ok) "Conectada" else "No conectada")
         return ok
     }
 
     private fun setConnected(ok: Boolean, text: String) { connected.value = ok; status.value = text }
 
     private suspend fun ensureAdb(): Boolean {
-        if (!Graph.paths.rootfsReady) { status.value = "Install the local runtime first"; return false }
+        if (!Graph.paths.rootfsReady) { status.value = "Instala primero el entorno local"; return false }
         if (adbInstalled()) return true
-        status.value = "Installing adb…"
+        status.value = "Instalando adb…"
         guest("apt-get update && apt-get install -y --no-install-recommends android-tools-adb", 900)
         if (adbInstalled()) return true
-        status.value = "Could not install adb (needs internet)"
+        status.value = "No pude instalar adb (necesita internet)"
         return false
     }
 
@@ -239,7 +305,7 @@ object WirelessAdb {
     private fun note(title: String, text: String, ongoing: Boolean = false, action: Notification.Action? = null, timeoutMs: Long = 0) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         if (nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Wireless debugging", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Depuración inalámbrica", NotificationManager.IMPORTANCE_HIGH))
         }
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b = Notification.Builder(ctx, CHANNEL)

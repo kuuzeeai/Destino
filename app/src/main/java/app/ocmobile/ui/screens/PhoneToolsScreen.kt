@@ -46,6 +46,31 @@ import app.ocmobile.ui.theme.Ic
 import app.ocmobile.ui.theme.Oc
 import kotlinx.coroutines.launch
 
+/** Spanish title and one-line description of each phone tool (the English ones in PhoneBridge are for the model). */
+private val toolEs = mapOf(
+    "notify" to ("Notificación" to "Muestra una notificación en el teléfono ahora mismo"),
+    "remind" to ("Recordatorios" to "Te recuerda algo más tarde con una notificación"),
+    "set_alarm" to ("Alarma" to "Pone una alarma en la app Reloj"),
+    "clipboard_read" to ("Leer portapapeles" to "Lee el texto que está en el portapapeles"),
+    "clipboard_write" to ("Copiar al portapapeles" to "Pone texto en el portapapeles para que lo pegues donde quieras"),
+    "location" to ("Ubicación" to "Obtiene dónde está el teléfono ahora mismo"),
+    "take_photo" to ("Cámara" to "Abre la cámara para que tomes una foto"),
+    "save_to_downloads" to ("Descargas" to "Copia un archivo a la carpeta Descargas del teléfono"),
+    "open_url" to ("Enlaces" to "Abre un enlace en el navegador o en la app que lo maneja"),
+    "preview" to ("Vista previa" to "Muestra en la app una página web que el agente construyó"),
+    "share" to ("Compartir" to "Abre el menú de compartir de Android con un texto"),
+    "ver_pantalla" to ("Leer pantalla" to "Lee lo que hay en la pantalla ahora mismo"),
+    "abrir_app" to ("Abrir app" to "Abre una app por su nombre"),
+    "tocar" to ("Tocar" to "Toca algo en la pantalla"),
+    "escribir" to ("Escribir" to "Escribe texto en un campo"),
+    "deslizar" to ("Deslizar" to "Desliza la pantalla para bajar una lista o cambiar de página"),
+    "atras" to ("Atrás" to "Pulsa el botón Atrás de Android"),
+    "inicio" to ("Inicio" to "Va a la pantalla de inicio"),
+    "recientes" to ("Apps recientes" to "Abre la lista de apps recientes"),
+    "listar_apps" to ("Listar apps" to "Muestra las apps instaladas con su categoría"),
+    "device_status" to ("Estado del teléfono" to "Batería, carga, red, hora local y espacio libre"),
+)
+
 /** What the agent can do on the phone: the "phone" MCP server the app runs itself. */
 @Composable
 fun PhoneToolsScreen(nav: Nav) {
@@ -68,55 +93,55 @@ fun PhoneToolsScreen(nav: Nav) {
     val off = prefs.phoneToolsOff.split(',').filter { it.isNotBlank() }.toSet()
 
     Column(Modifier.fillMaxSize().screenBackdrop("PhoneToolsScreen1")) {
-        TopBar("Phone tools", left = { IconBtn(Ic.Back, { nav.pop() }) })
+        TopBar("Herramientas del teléfono", left = { IconBtn(Ic.Back, { nav.pop() }) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
             Txt(
-                "OpenCode runs on this phone, so it can also act on it: remind you, set an alarm, read or fill the clipboard, take a photo, find where you are, put files into Downloads and show the sites it builds.",
+                "El agente corre en este teléfono, así que también puede actuar en él: avisarte, poner una alarma, leer o llenar el portapapeles, tomar una foto, saber dónde estás, guardar archivos en Descargas y mostrarte los sitios que construye.",
                 Modifier.padding(horizontal = 20.dp).padding(bottom = 14.dp), size = 15.sp, color = c.textDim, lineHeight = 21.sp,
             )
             SettingsGroup {
                 SettingsRow(
-                    "Let OpenCode use this phone", icon = Ic.Phone,
+                    "Dejar que el agente use este teléfono", icon = Ic.Phone,
                     subtitle = when {
-                        Graph.devices.isRemote -> "Only for the server on this phone"
-                        !prefs.phoneTools -> "Off"
-                        status == "connected" -> "Connected · ${PhoneBridge.enabledTools().size} tools"
-                        status == null -> "Starts with the server"
-                        else -> "Status: $status"
+                        Graph.devices.isRemote -> "Solo para el servidor de este teléfono"
+                        !prefs.phoneTools -> "Desactivado"
+                        status == "connected" -> "Conectado · ${PhoneBridge.enabledTools().size} herramientas"
+                        status == null -> "Se inicia con el servidor"
+                        else -> "Estado: $status"
                     },
                     trailing = { OcSwitch(prefs.phoneTools) { prefs.phoneTools = it; scope.launch { PhoneBridge.register(); rev++ } } },
                 )
                 SettingsRow(
-                    "Screen control", icon = Ic.Phone, chevron = true,
-                    subtitle = if (screenOn) "On · the agent can read the screen, tap, type and swipe" else "Off · turn it on in Android's Accessibility settings",
+                    "Control de pantalla", icon = Ic.Phone, chevron = true,
+                    subtitle = if (screenOn) "Activado · el agente puede leer la pantalla, tocar, escribir y deslizar" else "Desactivado · actívalo en Accesibilidad de Android",
                     onClick = { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) },
                 )
                 SettingsRow(
-                    "Wireless debugging", icon = Ic.Phone, chevron = true,
-                    subtitle = if (prefs.adbPaired) adbStatus else "Not set up · tap to pair",
+                    "Depuración inalámbrica", icon = Ic.Phone, chevron = true,
+                    subtitle = if (prefs.adbPaired) adbStatus else "Sin configurar · toca para vincular",
                     onClick = { WirelessAdb.onTap(ctx) },
                 )
                 if (prefs.adbPaired) SettingsRow(
-                    "Pair again", icon = Ic.Phone, chevron = true,
-                    subtitle = "Use a new code, for example on another phone or Wi-Fi",
+                    "Vincular de nuevo", icon = Ic.Phone, chevron = true,
+                    subtitle = "Usa un código nuevo, por ejemplo con otro Wi-Fi",
                     onClick = { WirelessAdb.startPairing(ctx) },
                 )
-                SettingsRow("Action log", icon = Ic.Phone, chevron = true, subtitle = "What the agent did on the screen", onClick = { showLog = true })
-                if (!located) SettingsRow("Allow location", subtitle = "Needed for the location tool", icon = Ic.Pin, chevron = true, onClick = {
+                SettingsRow("Registro de acciones", icon = Ic.Phone, chevron = true, subtitle = "Lo que el agente hizo en la pantalla", onClick = { showLog = true })
+                if (!located) SettingsRow("Permitir ubicación", subtitle = "Necesario para la herramienta de ubicación", icon = Ic.Pin, chevron = true, onClick = {
                     askLocation.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION))
                 })
             }
             if (prefs.phoneTools) {
-                SectionLabel("Tools")
+                SectionLabel("Herramientas")
                 SettingsGroup {
                     PhoneBridge.all.forEach { t ->
-                        SettingsRow(t.title, subtitle = t.desc.substringBefore(". ").removeSuffix("."), trailing = {
+                        SettingsRow(toolEs[t.name]?.first ?: t.title, subtitle = toolEs[t.name]?.second ?: t.desc.substringBefore(". ").removeSuffix("."), trailing = {
                             OcSwitch(t.name !in off) { on -> prefs.phoneToolsOff = (if (on) off - t.name else off + t.name).joinToString(",") }
                         })
                     }
                 }
                 Txt(
-                    "Try: “remind me in 20 minutes to stretch”, “take a photo of the board and turn it into notes”, “save the report to Downloads”.\n\nCamera, alarm, clipboard and links work while the app is open: Android doesn't let apps do that from the background.",
+                    "Prueba: “recuérdame en 20 minutos que estire”, “toma una foto del tablero y conviértela en notas”, “guarda el informe en Descargas”.\n\nLa cámara, la alarma, el portapapeles y los enlaces funcionan con la app abierta: Android no deja que las apps los usen en segundo plano.",
                     Modifier.padding(20.dp), size = 13.sp, color = c.textDim, lineHeight = 19.sp,
                 )
             }
@@ -125,10 +150,10 @@ fun PhoneToolsScreen(nav: Nav) {
 
     if (showLog) {
         val lines = remember { ActionLog.recent(40) }
-        OcDialog("Action log", { showLog = false }, confirmText = "Clear", onConfirm = { ActionLog.clear(); showLog = false }, dismissText = "Close") {
+        OcDialog("Registro de acciones", { showLog = false }, confirmText = "Borrar", onConfirm = { ActionLog.clear(); showLog = false }, dismissText = "Cerrar") {
             Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
                 Txt(
-                    if (lines.isEmpty()) "Nothing yet." else lines.joinToString("\n"),
+                    if (lines.isEmpty()) "Aún no hay nada." else lines.joinToString("\n"),
                     size = 12.sp, color = c.textDim, lineHeight = 17.sp, raw = true,
                 )
             }
