@@ -136,6 +136,7 @@ class BubbleService : Service() {
     /** Quita la bola; si la activación está encendida, vuelve a esperar la frase. */
     fun hide() {
         if (ring == null) return
+        app.ocmobile.data.VoiceDay.end()
         talk?.cancel()
         listener.cancel()
         FishTts.stop()
@@ -152,6 +153,7 @@ class BubbleService : Service() {
 
     override fun onDestroy() {
         running = null
+        app.ocmobile.data.VoiceDay.end()
         scope.cancel()
         listener.cancel()
         FishTts.stop()
@@ -182,12 +184,13 @@ class BubbleService : Service() {
         stage(Stage.Thinking)
         talk = scope.launch {
             try {
-                val id = session ?: Graph.chats.createSession(CHAT_DIR.also { if (!Graph.devices.isRemote) Graph.paths.host(it).mkdirs() }).id.also { session = it }
+                val id = session ?: app.ocmobile.data.VoiceDay.chat()
+                app.ocmobile.data.VoiceDay.begin()
                 val chat = Graph.chats.chat(id)
                 if (chat.directory == null) chat.directory = Graph.chats.session(id)?.directory
                 runCatching { chat.load() }
                 val before = chat.messages.size
-                Graph.chats.send(applicationContext, id, text, emptyList(), voice = VOICE_NOTE)
+                Graph.chats.send(applicationContext, id, text, emptyList(), voice = VOICE_NOTE, agent = "build")
                 // mientras el agente trabaja, va leyendo en voz alta sus avances; al terminar, lee la respuesta final
                 var finished = false
                 val narrator = async { narrate(chat, before) { finished } }
@@ -284,7 +287,7 @@ class BubbleService : Service() {
     private fun stopAgent() {
         ScreenControl.halted = true
         ActionLog.add("STOP: the user stopped the agent from the bubble")
-        val id = session
+        val id = session ?: Graph.prefs.voiceChatId.ifBlank { null }
         talk?.cancel(); talk = null
         FishTts.stop()
         tts?.stop()

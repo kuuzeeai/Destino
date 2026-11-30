@@ -417,6 +417,12 @@ object PhoneBridge {
         reload()
     }
 
+    suspend fun reconnect() {
+        if (!Graph.prefs.phoneTools || Graph.devices.isRemote) return
+        runCatching { Graph.api.mcpDisconnect(NAME) }
+        runCatching { Graph.api.mcpConnect(NAME) }
+    }
+
     /** OpenCode reads the tools and instructions when it connects, so connect again after a switch. */
     fun reload() {
         if (!Graph.prefs.phoneTools || Graph.devices.isRemote) return

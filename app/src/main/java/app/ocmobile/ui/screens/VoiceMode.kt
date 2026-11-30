@@ -122,12 +122,13 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
         talk = Talk.Thinking; caption = text
         scope.launch {
             try {
-                val id = session ?: Graph.chats.createSession(CHAT_DIR.also { if (!Graph.devices.isRemote) Graph.paths.host(it).mkdirs() }).id.also { session = it }
+                val id = session ?: app.ocmobile.data.VoiceDay.chat().also { session = it }
+                app.ocmobile.data.VoiceDay.begin()
                 val chat = Graph.chats.chat(id)
                 if (chat.directory == null) chat.directory = Graph.chats.session(id)?.directory
                 runCatching { chat.load() }
                 val before = chat.messages.size
-                Graph.chats.send(ctx, id, text, emptyList())
+                Graph.chats.send(ctx, id, text, emptyList(), agent = "build")
                 // wait for the agent to start and finish (the session status disappears when it's idle)
                 withTimeoutOrNull(15_000) { Graph.chats.statuses.first { it[id] != null } }
                 withTimeoutOrNull(10 * 60_000) { Graph.chats.statuses.first { it[id] == null } }
@@ -169,6 +170,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
             })
         }
         onDispose {
+            app.ocmobile.data.VoiceDay.end()
             app.ocmobile.data.Sounds.inCall = false
             listener.cancel()
             tts?.stop(); tts?.shutdown(); app.ocmobile.data.FishTts.stop()
