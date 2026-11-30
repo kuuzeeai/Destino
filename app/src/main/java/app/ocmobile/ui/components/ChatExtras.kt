@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,7 +43,6 @@ import kotlinx.serialization.json.jsonPrimitive
 fun InterruptedCard(id: String) {
     val c = Oc.c
     val ctx = LocalContext.current
-    val scope = rememberCoroutineScope()
     val set by Graph.chats.interrupted.collectAsState()
     if (id !in set) return
     val look = Oc.look.id
@@ -62,7 +60,7 @@ fun InterruptedCard(id: String) {
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SmallButton("Cancel", { Graph.chats.dismissInterrupted(id) })
-            SmallButton("Continue", { scope.launch { runCatching { Graph.chats.resumeInterrupted(ctx, id) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Could not continue") } } }, filled = true)
+            SmallButton("Continue", { Graph.scope.launch { runCatching { Graph.chats.resumeInterrupted(ctx, id) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Could not continue") } } }, filled = true)
         }
     }
 }

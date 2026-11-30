@@ -54,7 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.animateContentSize
 import androidx.compose.ui.layout.onSizeChanged
 
-class FloatItem(val label: String, val icon: ImageVector? = null, val danger: Boolean = false, val selected: Boolean = false, val act: () -> Unit)
+class FloatItem(val label: String, val icon: ImageVector? = null, val danger: Boolean = false, val selected: Boolean = false, val dividerAbove: Boolean = false, val act: () -> Unit)
 
 /** Where the last menu was opened from (window coordinates), so it can float right next to it. */
 object MenuAnchor {
@@ -75,9 +75,20 @@ fun Modifier.trackTouches(): Modifier = composed {
                 while (true) {
                     val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     e.changes.firstOrNull { it.pressed && !it.previousPressed }?.let { MenuAnchor.touch = origin + it.position }
+                    if (e.changes.any { !it.pressed && it.previousPressed }) HoldRelease.fire()
                 }
             }
         }
+}
+
+/**
+ * Something waiting for the finger to come up, wherever it is by then: holding the mic swaps the button
+ * for the recording bar, so the button itself never sees the release. The app's root sees every one.
+ */
+object HoldRelease {
+    private var action: (() -> Unit)? = null
+    fun arm(a: () -> Unit) { action = a }
+    fun fire() { action?.let { action = null; it() } }
 }
 
 /** Remembers this element's place; call [MenuAnchor] with it right before opening a menu. */
@@ -130,6 +141,7 @@ fun FloatMenu(onDismiss: () -> Unit, items: List<FloatItem>, header: String? = n
                 }
                 items.forEach { item ->
                     val col = if (item.danger) c.danger else c.text
+                    if (item.dividerAbove) Box(Modifier.padding(horizontal = 22.dp, vertical = 6.dp).fillMaxWidth().height(1.dp).background(c.border))
                     Row(
                         Modifier.fillMaxWidth().clickable { onDismiss(); item.act() }.padding(horizontal = 22.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,

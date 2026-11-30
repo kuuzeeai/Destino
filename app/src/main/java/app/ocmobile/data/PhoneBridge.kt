@@ -105,6 +105,9 @@ object PhoneBridge {
         val same = cur != null && cur.optString("url") == url && cur.optBoolean("enabled", true) == on &&
             cur.optJSONObject("headers")?.optString("Authorization") == "Bearer $token"
         FreeModels.routeThroughFix()
+        runCatching { FreeModels.retirePollinations() }
+        // the agent learns the integration format before anyone asks it for a bot
+        Integrations.installSkill()
         if (same || (cur == null && !on)) return
         val block = buildJsonObject {
             put("type", "remote"); put("url", url); put("enabled", on)

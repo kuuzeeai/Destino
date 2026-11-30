@@ -151,8 +151,13 @@ fun HelperClouds(sessionId: String) {
     val busy = runs.filter { it.status == "working" || it.status == "asking" }.map { it.agent }.toSet()
     val team = if (Team.mode == "manual") Team.members.filter { it.on && Team.slug(it.name) !in busy } else emptyList()
     if (runs.isEmpty() && team.isEmpty()) return
+    // the chat used to show through the clouds and mix with their names: a soft fade of the background
+    // behind the row, no block with an edge (as under the input)
+    val bg = app.ocmobile.ui.theme.Oc.c.bg
     Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+        Modifier.fillMaxWidth()
+            .drawBehind { drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(0f to bg.copy(alpha = 0f), 0.45f to bg.copy(alpha = 0.85f), 1f to bg.copy(alpha = 0.92f))) }
+            .horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom,
     ) {
         runs.forEach { r -> key(r.callId) { HelperCloud(sessionId, r, variantOf(runs, r)) } }

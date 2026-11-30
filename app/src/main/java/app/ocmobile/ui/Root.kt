@@ -1,5 +1,9 @@
 package app.ocmobile.ui
 
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+
 import app.ocmobile.ui.components.trackTouches
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -113,9 +117,14 @@ fun OcRoot() {
     }
     val rt by Graph.runtime.state.collectAsState()
     // where the finger last went down: cl0udly's windows open right there
-    Box(Modifier.fillMaxSize().background(c.bg).then(Modifier.trackTouches())) {
+    // before the first Mega search the whole app shakes once, then the risk notice opens
+    val shakeX = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(app.ocmobile.data.MegaSearch.shake) {
+        if (app.ocmobile.data.MegaSearch.shake > 0) listOf(-6f, 5f, -4f, 3f, 0f).forEach { shakeX.animateTo(it, androidx.compose.animation.core.tween(30)) }
+    }
+    Box(Modifier.fillMaxSize().background(c.bg).then(Modifier.trackTouches()).graphicsLayer { translationX = shakeX.value * density }) {
         if (rt is RuntimeState.NotInstalled || rt is RuntimeState.Installing || rt is RuntimeState.InstallFailed) SetupScreen(rt)
-        else { Shell(rt); app.ocmobile.ui.components.UpdateHost() }
+        else { Shell(rt); app.ocmobile.ui.components.UpdateHost(); app.ocmobile.ui.mega.MegaConsentHost(remember { app.ocmobile.ui.NavMemory.nav }) }
         // the welcome tour sits on top of the app and takes all touches: nothing underneath can be pressed
         if (!Graph.prefs.onboarded) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }) {
             app.ocmobile.ui.screens.Onboarding()
@@ -218,78 +227,91 @@ private fun Shell(rt: RuntimeState) {
                 }
             },
         ) {
-            // back by swiping from the left edge (targetSdk 28 has no system predictive back). Only on screens
-            // with a back arrow: on home and in chats a swipe from the edge opens the drawer.
-            val back = remember { androidx.compose.animation.core.Animatable(0f) }
-            val prev = nav.previous
-            val swipeable = nav.stack.size > 1 && nav.current !is Route.Chat && !drawer.isOpen
-            if (back.value > 0f && prev != null) {
-                val k = (back.value / screenW.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                Box(
-                    Modifier.fillMaxSize()
-                        .graphicsLayer { translationX = -screenW * 0.25f * (1f - k) }
-                        .drawWithContent { drawContent(); drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.22f * (1f - k))) },
-                ) { ScreenFrame { RouteContent(prev, nav, open) } }
-            }
-            AnimatedContent(
-                modifier = Modifier.graphicsLayer { translationX = back.value },
-                targetState = nav.current,
-                transitionSpec = {
-                    when {
-                        nav.direction == 3 -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
-                        nav.direction == 2 -> fadeIn(tween(120)) togetherWith fadeOut(tween(120))
-                        // fast: the screen slides in within ~200 ms with a sharp start and a soft stop;
-                        // the one underneath moves a quarter of the way (parallax) and dims
-                        nav.direction > 0 -> (slideInHorizontally(tween(210, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 5 } + fadeIn(tween(150))) togetherWith
-                            (slideOutHorizontally(tween(210)) { -it / 4 } + fadeOut(tween(160, delayMillis = 50)))
-                        nav.direction < 0 -> (slideInHorizontally(tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { -it / 4 } + fadeIn(tween(150))) togetherWith
-                            (slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(110)))
-                        // from the side menu (chat → settings and back): the new screen rises a little out of
-                        // the old one as it fades in, the old one fades and grows slightly away
-                        else -> (fadeIn(tween(160)) + androidx.compose.animation.scaleIn(tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.95f) +
-                            androidx.compose.animation.slideInVertically(tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 30 }) togetherWith
-                            (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 1.03f))
-                    }
-                },
-                label = "nav",
-            ) { r ->
-                // the screen underneath shifts a quarter and dims a little, like a stack of cards
-                val dim by transition.animateFloat({ tween(210) }, label = "dim") { st ->
-                    when {
-                        st == androidx.compose.animation.EnterExitState.PostExit && nav.direction == 1 -> 0.22f
-                        st == androidx.compose.animation.EnterExitState.PreEnter && nav.direction == -1 -> 0.22f
-                        else -> 0f
-                    }
-                }
-                Box(Modifier.fillMaxSize().drawWithContent { drawContent(); if (dim > 0f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)) }) {
-                    ScreenFrame { RouteContent(r, nav, open) }
-                }
-            }
-            if (swipeable) Box(
-                Modifier.align(Alignment.CenterStart).fillMaxHeight().width(20.dp).pointerInput(nav.current) {
-                    val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    detectHorizontalDragGestures(
-                        onDragStart = { vt.resetTracking() },
-                        onDragEnd = {
-                            val v = vt.calculateVelocity().x
-                            scope.launch {
-                                if (back.value > screenW * 0.35f || v > 1200f) {
-                                    back.animateTo(screenW, tween(160, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-                                    nav.popAfterSwipe()
-                                    back.snapTo(0f)
-                                } else back.animateTo(0f, androidx.compose.animation.core.spring(0.85f, androidx.compose.animation.core.Spring.StiffnessMedium))
-                            }
-                        },
-                        onDragCancel = { scope.launch { back.animateTo(0f, tween(160)) } },
-                    ) { change, dx ->
-                        change.consume()
-                        vt.addPosition(change.uptimeMillis, change.position)
-                        scope.launch { back.snapTo((back.value + dx).coerceIn(0f, screenW)) }
-                    }
-                },
-            )
-            val cur = nav.current
-            if (cur == Route.Home || cur == Route.NewCode || cur == Route.Code || cur is Route.Chat) ServerBanner(rt)
+          // tabs at the bottom (Settings → Layout): the screen above them ends where they start, and they
+          // step aside while the keyboard is up
+          val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+          val tabsShown = app.ocmobile.ui.components.Tabs.showOn(nav.current) && !imeUp && !drawer.isOpen
+          androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+          Box(Modifier.weight(1f).then(if (tabsShown) Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.navigationBars) else Modifier)) {
+              // back by swiping from the left edge (targetSdk 28 has no system predictive back). Only on screens
+              // with a back arrow: on home and in chats a swipe from the edge opens the drawer.
+              val back = remember { androidx.compose.animation.core.Animatable(0f) }
+              val prev = nav.previous
+              val swipeable = nav.stack.size > 1 && nav.current !is Route.Chat && !drawer.isOpen
+              if (back.value > 0f && prev != null) {
+                  val k = (back.value / screenW.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                  Box(
+                      Modifier.fillMaxSize()
+                          .graphicsLayer { translationX = -screenW * 0.25f * (1f - k) }
+                          .drawWithContent { drawContent(); drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.22f * (1f - k))) },
+                  ) { ScreenFrame { RouteContent(prev, nav, open) } }
+              }
+              AnimatedContent(
+                  modifier = Modifier.graphicsLayer { translationX = back.value },
+                  targetState = nav.current,
+                  transitionSpec = {
+                      when {
+                          nav.direction == 3 -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                          nav.direction == 2 -> fadeIn(tween(120)) togetherWith fadeOut(tween(120))
+                          // fast: the screen slides in within ~200 ms with a sharp start and a soft stop;
+                          // the one underneath moves a quarter of the way (parallax) and dims
+                          nav.direction > 0 -> (slideInHorizontally(tween(210, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { it / 5 } + fadeIn(tween(150))) togetherWith
+                              (slideOutHorizontally(tween(210)) { -it / 4 } + fadeOut(tween(160, delayMillis = 50)))
+                          nav.direction < 0 -> (slideInHorizontally(tween(200, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) { -it / 4 } + fadeIn(tween(150))) togetherWith
+                              (slideOutHorizontally(tween(200)) { it / 5 } + fadeOut(tween(110)))
+                          // from the side menu (chat → settings and back): the new screen rises a little out of
+                          // the old one as it fades in, the old one fades and grows slightly away
+                          else -> (fadeIn(tween(160)) + androidx.compose.animation.scaleIn(tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing), initialScale = 0.95f) +
+                              androidx.compose.animation.slideInVertically(tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) { it / 30 }) togetherWith
+                              (fadeOut(tween(110)) + androidx.compose.animation.scaleOut(tween(160), targetScale = 1.03f))
+                      }
+                  },
+                  label = "nav",
+              ) { r ->
+                  // the screen underneath shifts a quarter and dims a little, like a stack of cards
+                  val dim by transition.animateFloat({ tween(210) }, label = "dim") { st ->
+                      when {
+                          st == androidx.compose.animation.EnterExitState.PostExit && nav.direction == 1 -> 0.22f
+                          st == androidx.compose.animation.EnterExitState.PreEnter && nav.direction == -1 -> 0.22f
+                          else -> 0f
+                      }
+                  }
+                  Box(Modifier.fillMaxSize().drawWithContent { drawContent(); if (dim > 0f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = dim)) }) {
+                      ScreenFrame { RouteContent(r, nav, open) }
+                  }
+              }
+              if (swipeable) Box(
+                  Modifier.align(Alignment.CenterStart).fillMaxHeight().width(20.dp).pointerInput(nav.current) {
+                      val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                      detectHorizontalDragGestures(
+                          onDragStart = { vt.resetTracking() },
+                          onDragEnd = {
+                              val v = vt.calculateVelocity().x
+                              scope.launch {
+                                  if (back.value > screenW * 0.35f || v > 1200f) {
+                                      back.animateTo(screenW, tween(160, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                                      nav.popAfterSwipe()
+                                      back.snapTo(0f)
+                                  } else back.animateTo(0f, androidx.compose.animation.core.spring(0.85f, androidx.compose.animation.core.Spring.StiffnessMedium))
+                              }
+                          },
+                          onDragCancel = { scope.launch { back.animateTo(0f, tween(160)) } },
+                      ) { change, dx ->
+                          change.consume()
+                          vt.addPosition(change.uptimeMillis, change.position)
+                          scope.launch { back.snapTo((back.value + dx).coerceIn(0f, screenW)) }
+                      }
+                  },
+              )
+              val cur = nav.current
+              if (cur == Route.Home || cur == Route.NewCode || cur == Route.Code || cur is Route.Chat) ServerBanner(rt)
+          }
+          androidx.compose.animation.AnimatedVisibility(
+              tabsShown,
+              enter = androidx.compose.animation.expandVertically(tween(140)) + fadeIn(tween(120)),
+              exit = androidx.compose.animation.shrinkVertically(tween(120)) + fadeOut(tween(90)),
+          ) { app.ocmobile.ui.components.TabBar(nav) }
+          }
         }
     }
     ConnectPrompt(nav)
@@ -346,8 +368,12 @@ private fun RouteContent(r: Route, nav: Nav, open: () -> Unit) {
         Route.GitHub -> app.ocmobile.ui.screens.GitHubScreen(nav)
         Route.Backup -> app.ocmobile.ui.screens.BackupScreen(nav)
         Route.Team -> app.ocmobile.ui.screens.TeamScreen(nav)
+        Route.Integrations -> app.ocmobile.ui.screens.IntegrationsScreen(nav)
         Route.Mascot -> app.ocmobile.ui.screens.MascotRoom(nav)
         Route.MascotSettings -> app.ocmobile.ui.screens.MascotSettings(nav)
+        Route.MegaSettings -> app.ocmobile.ui.mega.MegaSettingsScreen(nav)
+        Route.Reflect -> app.ocmobile.ui.screens.ReflectScreen(nav, open)
+        Route.Layout -> app.ocmobile.ui.screens.LayoutScreen(nav)
         is Route.Preview -> app.ocmobile.ui.screens.PreviewScreen(r.url, r.sessionId, nav)
     }}
 

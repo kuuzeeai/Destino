@@ -51,7 +51,7 @@ import java.util.Date
 import java.util.Locale
 
 /** Looks that have their own empty screen instead of the OpenCode label. */
-val lookHomes = setOf("hairline", "notebook", "messenger", "cards", "chatgpt")
+val lookHomes = setOf("hairline", "notebook", "messenger", "cards", "chatgpt", "claude")
 
 private class Idea(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val prompt: String)
 
@@ -76,6 +76,28 @@ fun LookHome(id: String, code: Boolean, onPick: (String) -> Unit) {
         "messenger" -> MessengerHome(code, onPick)
         "cards" -> CardsHome(code, onPick)
         "chatgpt" -> ChatGptHome(code, onPick)
+        "claude" -> ClaudeHome(code)
+    }
+}
+
+/**
+ * Alternative Claude: a small coral mark over one serif line in the middle, nothing else, like the app.
+ * The mark is cl0udly's own pixel cloud in coral, not Claude's logo.
+ */
+@Composable
+private fun ClaudeHome(code: Boolean) {
+    val c = Oc.c
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        androidx.compose.foundation.Canvas(Modifier.size(width = 48.dp, height = 28.dp)) {
+            val u = size.width / 12f
+            // the mascot's silhouette: a step on top, the body under it, two eyes cut out
+            fun cell(x: Int, y: Int, w: Int, h: Int) = drawRect(c.accent, androidx.compose.ui.geometry.Offset(x * u, y * u), androidx.compose.ui.geometry.Size(w * u, h * u))
+            cell(3, 0, 6, 2); cell(0, 2, 12, 5)
+            drawRect(c.bg, androidx.compose.ui.geometry.Offset(4 * u, 3 * u), androidx.compose.ui.geometry.Size(u, 2 * u))
+            drawRect(c.bg, androidx.compose.ui.geometry.Offset(7 * u, 3 * u), androidx.compose.ui.geometry.Size(u, 2 * u))
+        }
+        Spacer(Modifier.height(14.dp))
+        Txt(if (code) "What needs fixing?" else "Let's noodle", size = 28.sp, family = app.ocmobile.ui.theme.SerifDisplay)
     }
 }
 

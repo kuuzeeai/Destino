@@ -103,7 +103,7 @@ object GitHub {
 
         state.value = State.Working("Installing git and GitHub CLI")
         val log = StringBuilder()
-        val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates)"
+        val install = "command -v git >/dev/null && command -v gh >/dev/null || (apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git gh ca-certificates; rc=\$?; apt-get clean; exit \$rc)"
         var rc = Graph.runtime.runGuest(listOf("/bin/bash", "-lc", install), timeoutSec = 1200) { line ->
             log.appendLine(line); state.value = State.Working("Installing git and GitHub CLI", line.take(80))
         }

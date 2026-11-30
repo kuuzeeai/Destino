@@ -29,10 +29,20 @@ object I18n {
     private val patterns = listOf(
         "Read (.+)" to "Прочитал $1", "Edited (.+)" to "Изменил $1", "Wrote (.+)" to "Записал $1",
         "Searched for (.+)" to "Искал $1", "Opened (.+)" to "Открыл $1", "Frees up in (.+)" to "Освободится через $1",
+        "(\\d+(?:[.,]\\d)?) (MB|GB), (\\d+(?:[.,]\\d)?) (MB|GB) can be freed" to "$1 $2, можно освободить $3 $4", "Free (\\d+(?:[.,]\\d)?) (MB|GB)" to "Освободить $1 $2",
+        "Today ≈ (.+)" to "Сегодня ≈ $1", "14 days ≈ (.+)" to "14 дней ≈ $1", "≈ (\\S+) of (\\S+)" to "≈ $1 из $2",
+        "Limits from opencode\\.ai, updated just now\\. Costs below are list prices of (\\d+) repl(?:y|ies) seen here, about (\\S+) in 30 days\\." to
+            "Лимиты с opencode.ai, обновлены только что. Расходы ниже посчитаны по прайсу из ответов здесь ($1), за 30 дней около $2.",
+        "Limits from opencode\\.ai, updated (\\d+) min ago\\. Costs below are list prices of (\\d+) repl(?:y|ies) seen here, about (\\S+) in 30 days\\." to
+            "Лимиты с opencode.ai, обновлены $1 мин назад. Расходы ниже посчитаны по прайсу из ответов здесь ($2), за 30 дней около $3.",
+        "Limits estimated on this device\\. Costs below are list prices of (\\d+) repl(?:y|ies) seen here, about (\\S+) in 30 days\\." to
+            "Лимиты посчитаны на этом устройстве. Расходы ниже посчитаны по прайсу из ответов здесь ($1), за 30 дней около $2.",
         "Imported (\\d+) notes into memory" to "В память добавлено заметок: $1", "Saved to (.+)" to "Сохранено в $1",
         "Couldn't import: (.+)" to "Не получилось импортировать: $1", "Couldn't save: (.+)" to "Не получилось сохранить: $1",
         "Updated to v(.+)" to "Обновлено до v$1", "(v\\S+) is out" to "Вышла $1",
         "(\\d+) helpers?" to "Помощников: $1", "(\\d+) on" to "$1 вкл.", "(\\d+) facts on (\\d+) shelves" to "$1 фактов на $2 полках",
+        "(.+), too much for every chat: chats get a map of it, and OpenCode opens the shelves it needs" to "$1, слишком много для каждого чата: в чат уходит её карта, а нужные полки OpenCode открывает сам",
+        "(.+), loaded into every chat, so OpenCode answers without opening files" to "$1, загружается в каждый чат, так что OpenCode отвечает, не открывая файлы",
         "level (\\d+)  ·  best (\\d+)" to "уровень $1  ·  рекорд $2", "best (\\d+)(.*)" to "рекорд $1$2", "rally (\\d+)" to "розыгрыш $1",
         "Working on (\\d+) chats?" to "В работе чатов: $1", "Yes! (\\d+) in a row" to "Да! $1 подряд",
         "Oops\\. That was (\\d+)\\. Tap to try again\\." to "Ой. Было $1. Нажми, чтобы ещё раз.",

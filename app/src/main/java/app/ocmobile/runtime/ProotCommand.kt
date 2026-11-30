@@ -50,12 +50,27 @@ class ProotCommand(private val paths: RuntimePaths, private val prefs: Prefs) {
             "SSL_CERT_FILE" to "/etc/ssl/certs/ca-certificates.crt",
             "NODE_EXTRA_CA_CERTS" to "/etc/ssl/certs/ca-certificates.crt",
             "DEBIAN_FRONTEND" to "noninteractive",
+            "TZ" to timeZone(),
         ).apply { putAll(extraEnv) }
         cmd += "/usr/bin/env"
         cmd += "-i"
         guestEnv.forEach { (k, v) -> cmd += "$k=$v" }
         cmd += guestArgv
         return cmd
+    }
+
+    /**
+     * The phone's time zone, so `date` and the agent's clock match the user's: the zone name when the
+     * rootfs has tzdata for it, otherwise today's offset as a POSIX string ("<+01>-1", sign flipped).
+     */
+    private fun timeZone(): String {
+        val tz = java.util.TimeZone.getDefault()
+        if (File(paths.rootfs, "usr/share/zoneinfo/${tz.id}").isFile) return tz.id
+        val min = tz.getOffset(System.currentTimeMillis()) / 60_000
+        val abs = Math.abs(min)
+        val name = (if (min < 0) "-" else "+") + "%02d".format(abs / 60) + if (abs % 60 != 0) "%02d".format(abs % 60) else ""
+        val posix = (if (min > 0) "-" else "") + "${abs / 60}" + if (abs % 60 != 0) ":%02d".format(abs % 60) else ""
+        return "<$name>$posix"
     }
 
     /** Android hides /proc/stat and others from apps; Bun/Node read them, so we provide our own. */

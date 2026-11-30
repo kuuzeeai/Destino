@@ -39,8 +39,12 @@ sealed interface Route {
     data object GitHub : Route
     data object Backup : Route
     data object Team : Route
+    data object Integrations : Route
     data object Mascot : Route
     data object MascotSettings : Route
+    data object MegaSettings : Route
+    data object Reflect : Route
+    data object Layout : Route
     data class Preview(val url: String, val sessionId: String?) : Route
 }
 
@@ -110,6 +114,10 @@ object NavMemory {
         Route.Team,
         Route.Mascot,
         Route.MascotSettings,
+        Route.MegaSettings,
+        Route.Integrations,
+        Route.Reflect,
+        Route.Layout,
         ).associateBy { it.toString() }
     }
 

@@ -220,7 +220,11 @@ private fun UsagePanel(chat: Chat?, nav: Nav, onDismiss: () -> Unit) {
         val tools = ContextUsage.tools(pid, mid, chat.directory)
         ctx = ContextUsage.compute(chat.messages.toList(), tools, window, chat.directory)
     }
-    val plan = if (prefs.limitProviders.contains("opencode-go")) "OpenCode Go" else "Your limits"
+    val plan = when {
+        snap.officialAt != null -> "OpenCode Go, from opencode.ai"
+        prefs.limitProviders.contains("opencode-go") -> "OpenCode Go, estimated"
+        else -> "Your limits, estimated"
+    }
     val windows = listOf("5-hour limit" to snap.fiveHour, "Weekly · all models" to snap.week, "Monthly" to snap.month)
 
     val shape: Shape = when (look) {
@@ -313,7 +317,7 @@ private fun LimitRow(label: String, w: UsageWindow) {
     if (look == "terminal") {
         val n = 18; val filled = (f * n).toInt()
         Txt("%-8s".format(label.substringBefore(" ").replace("-hour", "h").lowercase()) + "█".repeat(filled) + "░".repeat(n - filled) + "  %3d%%".format((f * 100).toInt()), size = 13.sp, family = Oc.mono, color = col, maxLines = 1)
-        Txt("        ${money(w.used)} of ${money(w.limit)} · ${resets(w).lowercase()}", size = 12.sp, family = Oc.mono, color = c.textDim, maxLines = 1)
+        Txt("        " + listOfNotNull(Fmt.spent(w), resets(w).lowercase()).joinToString(" · "), size = 12.sp, family = Oc.mono, color = c.textDim, maxLines = 1)
         return
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -329,7 +333,7 @@ private fun LimitRow(label: String, w: UsageWindow) {
         if (f > 0.004f) Box(Modifier.fillMaxWidth(f.coerceAtMost(1f)).height(h).clip(shape).background(col))
     }
     Spacer(Modifier.height(5.dp))
-    Label("${money(w.used)} of ${money(w.limit)}", size = 12.sp, color = c.textDim)
+    Fmt.spent(w)?.let { Label(it, size = 12.sp, color = c.textDim) }
 }
 
 /** Kimi: three rings side by side: 5 h, week, month. */
@@ -344,7 +348,7 @@ private fun KimiLimit(label: String, w: UsageWindow, modifier: Modifier) {
         }
         Spacer(Modifier.height(8.dp))
         Txt(label, size = 14.sp, weight = FontWeight.Medium, maxLines = 1)
-        Txt("${money(w.used)} / ${money(w.limit)}", size = 12.sp, color = c.textDim, maxLines = 1)
+        Txt(Fmt.spent(w, " / ") ?: resets(w).removePrefix("Resets "), size = 12.sp, color = c.textDim, maxLines = 1)
     }
 }
 

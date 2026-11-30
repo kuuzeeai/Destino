@@ -13,15 +13,23 @@ import app.ocmobile.api.arr
 import app.ocmobile.api.obj
 import app.ocmobile.api.str
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-class ChatMessage(val id: String, info: MessageInfo) {
+/** [key] is the list key: the server's copy of our message keeps the draft's, so the bubble stays put. */
+class ChatMessage(val id: String, info: MessageInfo, val key: String = id) {
     var info by mutableStateOf(info)
     val parts = mutableStateListOf<Part>()
 
     fun upsertPart(p: Part) {
         val i = parts.indexOfFirst { it.id == p.id }
-        if (i >= 0) parts[i] = p else parts.add(p)
+        if (i >= 0) { parts[i] = p; return }
+        // the draft's text and pictures stand in until the server's parts come; each takes its stand-in's place.
+        // A picture keeps showing the phone's copy, which is already loaded, so it does not blink.
+        val stand = parts.indexOfFirst { it.id.startsWith("zzzz-local-") && it.type == p.type && p.raw.str("synthetic") != "true" }
+        if (stand < 0) { parts.add(p); return }
+        val preview = parts[stand].raw.str("url")
+        parts[stand] = if (p.type == "file" && preview != null) Part(JsonObject(p.raw + ("preview" to JsonPrimitive(preview)))) else p
     }
 }
 
@@ -106,9 +114,11 @@ class Chat(val id: String, private val api: OpenCodeApi) {
                 val info = props.obj("info")?.let { runCatching { OcJson.decodeFromJsonElement(MessageInfo.serializer(), it) }.getOrNull() } ?: return
                 val m = find(info.id)
                 if (m != null) m.info = info else {
-                    // the real user message replaces the "local" one (the one we showed right away)
+                    // the real user message replaces the "local" one (the one we showed right away): same list key,
+                    // and the draft's parts until the server sends its own, so the bubble neither empties nor jumps
+                    val local = if (info.role == "user") messages.firstOrNull { it.id.startsWith("zzzz-local-") } else null
                     if (info.role == "user") messages.removeAll { it.id.startsWith("zzzz-local-") }
-                    insert(ChatMessage(info.id, info))
+                    insert(ChatMessage(info.id, info, local?.key ?: info.id).also { real -> local?.parts?.let { real.parts.addAll(it) } })
                 }
             }
             "message.removed" -> props.str("messageID")?.let { mid -> messages.removeAll { it.id == mid } }

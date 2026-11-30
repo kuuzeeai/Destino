@@ -29,7 +29,7 @@ import java.util.concurrent.TimeUnit
  * build on the same major line; it is downloaded next to the running one, and when no chat is
  * working it is tried inside Ubuntu on a spare port with a copy of the settings (the server
  * answers, models load, our plugin loads). Only then does it take over; the old binary stays as
- * opencode.prev to go back to. A build that fails is skipped and the reason shown in Server settings.
+ * opencode.prev to go back to for three days, then it is deleted (it is as big as the new one). A build that fails is skipped and the reason shown in Server settings.
  */
 class OcUpdater(private val rt: RuntimeController, private val scope: CoroutineScope) {
     /** What it's doing right now, for Settings; null when nothing. */
@@ -50,6 +50,7 @@ class OcUpdater(private val rt: RuntimeController, private val scope: CoroutineS
         scope.launch {
             delay(180_000)
             while (true) {
+                dropPrevious()
                 if (System.currentTimeMillis() - prefs.ocChecked > 24 * 3600_000L) check()
                 delay(3600_000)
             }
@@ -97,6 +98,15 @@ class OcUpdater(private val rt: RuntimeController, private val scope: CoroutineS
             val fail = switch(prev, v)
             if (fail == null) { prefs.ocSkip = cur; prefs.ocUpdateError = ""; prefs.ocNotice = v } else prefs.ocUpdateError = "Could not go back: ${I18n.t(fail)}"
         } finally { busy = null }
+    }
+
+    /** opencode.prev three days after the switch: by then the new build has proven itself. */
+    private fun dropPrevious() {
+        if (!prev.exists() || busy != null) return
+        // installs from before this was tracked start the three days now
+        if (prefs.ocSwitched == 0L) { prefs.ocSwitched = System.currentTimeMillis(); return }
+        if (System.currentTimeMillis() - prefs.ocSwitched < 3 * 24 * 3600_000L) return
+        prev.delete(); prefs.ocPrevVersion = ""
     }
 
     /** Two quiet looks a minute apart: no chat working, the server up. */
@@ -185,7 +195,7 @@ class OcUpdater(private val rt: RuntimeController, private val scope: CoroutineS
         stopAndWait()
         val ok = withContext(Dispatchers.IO) { swapIn(file) }
         if (!ok) { rt.startServer(); return "could not move files" }
-        prefs.opencodeVersion = v; prefs.ocPrevVersion = was
+        prefs.opencodeVersion = v; prefs.ocPrevVersion = was; prefs.ocSwitched = System.currentTimeMillis()
         rt.startServer()
         val up = withTimeoutOrNull(120_000) { rt.state.first { it is RuntimeState.Running } } != null
         if (up) return null

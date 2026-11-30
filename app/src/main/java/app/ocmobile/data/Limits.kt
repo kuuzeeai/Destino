@@ -9,17 +9,17 @@ import app.ocmobile.Graph
  */
 object Limits {
     private val re = Regex(
-        "rate.?limit|quota|too many requests|\\b429\\b|insufficient|credit|free (tier|usage|plan)|usage limit|limit (reached|exceeded)|exceeded.*limit|daily limit",
+        "rate.?limit|quota|too many requests|\\b429\\b|insufficient|credit|free (tier|usage|plan)|usage limit|limit (reached|exceeded)|exceeded.*limit|daily limit|payload.too.large|prompt too long",
         RegexOption.IGNORE_CASE,
     )
 
     /** Whether an error is about a used-up allowance rather than something broken. */
     fun isLimit(name: String?, message: String): Boolean = re.containsMatchIn(message) || name?.contains("RateLimit", true) == true
 
-    /** Another free model to go on with: (provider, model, its name), never the current one. */
-    fun nextFree(): Triple<String, String, String>? {
+    /** Another free model to go on with: (provider, model, its name), never the current one; [avoid] skips a provider whose allowance is gone. */
+    fun nextFree(avoid: String? = null): Triple<String, String, String>? {
         val p = Graph.prefs
-        return Graph.catalog.providers.value.flatMap { pr -> pr.models.values.map { pr.id to it } }
+        return Graph.catalog.providers.value.filter { it.id != avoid && it.id != FreeModels.POLLINATIONS_ID }.flatMap { pr -> pr.models.values.map { pr.id to it } }
             .filter { (pid, m) -> !(pid == p.providerId && m.id == p.modelId) && Team.cost("$pid/${m.id}") == "free" }
             // the same provider first: its other free models often have their own allowance
             .sortedByDescending { it.first == p.providerId }

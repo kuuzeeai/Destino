@@ -51,6 +51,16 @@ object MemoryIO {
         return n
     }
 
+    /** Our shelves become exactly the ones in [src] (folders flattened), MEMORY.md included. */
+    fun replaceWith(src: File, dest: File) {
+        dest.mkdirs()
+        val incoming = src.walkTopDown().filter { it.isFile && it.extension == "md" }
+            .associateBy { if (it.name == "MEMORY.md") it.name else it.name.lowercase().replace(Regex("[^a-z0-9а-яё._-]+"), "-") }
+        if (incoming.isEmpty()) return
+        dest.listFiles { f -> f.isFile && f.extension == "md" && f.name !in incoming }?.forEach { it.delete() }
+        incoming.forEach { (n, f) -> val to = File(dest, n); val t = f.readText(); if (!to.exists() || to.readText() != t) to.writeText(t) }
+    }
+
     /** New shelves get a line in MEMORY.md; the lines already there (maybe written by hand) stay as they are. */
     fun addToIndex(dir: File, shelves: List<File>) {
         val idx = File(dir, "MEMORY.md")

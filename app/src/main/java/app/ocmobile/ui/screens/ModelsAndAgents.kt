@@ -4,6 +4,8 @@ import app.ocmobile.ui.theme.screenBackdrop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -129,6 +131,10 @@ fun AgentsScreen(nav: Nav) {
     val scope = rememberCoroutineScope()
     val agents by Graph.catalog.agents.collectAsState()
     LaunchedEffect(Unit) { Graph.catalog.refresh() }
+    // the agent being edited ("" = a new one)
+    var editing by remember { mutableStateOf<String?>(null) }
+    var profiles by remember { mutableStateOf(app.ocmobile.data.Profiles.all()) }
+    var naming by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().screenBackdrop("ModelsAndAgents3")) {
         TopBar("Agents", left = { IconBtn(Ic.Back, { nav.pop() }) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
@@ -136,15 +142,39 @@ fun AgentsScreen(nav: Nav) {
                 agents.forEach { a ->
                     SettingsRow(
                         a.name.replaceFirstChar { it.uppercase() }, subtitle = a.description, icon = Ic.Bot,
-                        trailing = { if (Graph.prefs.agent == a.name) Chip("Active", color = c.link) },
+                        trailing = {
+                            if (Graph.prefs.agent == a.name) Chip("Active", color = c.link)
+                            Txt("Edit", Modifier.clip(Oc.pill).clickable { editing = a.name }.padding(horizontal = 10.dp, vertical = 12.dp), size = 14.sp, color = c.textDim)
+                        },
                         onClick = {
                             Graph.prefs.agent = a.name
                             scope.launch { runCatching { Graph.api.patchConfig(buildJsonObject { put("default_agent", a.name) }) } }
                         },
                     )
                 }
+                SettingsRow("New agent", subtitle = "Its own model, instructions and permissions", icon = Ic.Plus, onClick = { editing = "" })
             }
-            Txt("Custom agents can be added in the config (agent section) or as markdown files in ~/.config/opencode/agent inside the container.", size = 14.sp, color = c.textDim, modifier = Modifier.padding(20.dp), lineHeight = 20.sp)
+            app.ocmobile.ui.components.SectionLabel("Profiles")
+            Txt("A model, an agent and a permission mode under one name, switched in one tap from the model menu.", size = 14.sp, color = c.textDim, modifier = Modifier.padding(horizontal = 20.dp), lineHeight = 20.sp)
+            Spacer(Modifier.height(8.dp))
+            SettingsGroup {
+                profiles.forEach { pr ->
+                    SettingsRow(
+                        pr.name, subtitle = listOf(Graph.catalog.model(pr.provider, pr.model)?.name ?: pr.model, pr.agent, pr.perm).filter { it.isNotBlank() }.joinToString(", "), icon = Ic.Menu,
+                        trailing = { Txt("Delete", Modifier.clip(Oc.pill).clickable { app.ocmobile.data.Profiles.remove(pr.name); profiles = app.ocmobile.data.Profiles.all() }.padding(horizontal = 10.dp, vertical = 12.dp), size = 14.sp, color = c.textDim) },
+                        onClick = { app.ocmobile.data.Profiles.apply(pr); Graph.chats.toasts.tryEmit("Profile ${pr.name} is on") },
+                    )
+                }
+                SettingsRow("Save the current setup", subtitle = "The model, agent and permission mode you use now", icon = Ic.Plus, onClick = { naming = true })
+            }
         }
+    }
+    editing?.let { n -> AgentEditSheet(n.ifBlank { null }) { editing = null; scope.launch { Graph.catalog.refresh() } } }
+    if (naming) {
+        var t by remember { mutableStateOf("") }
+        app.ocmobile.ui.components.OcDialog("Name the profile", { naming = false }, "Save", {
+            if (t.isNotBlank()) { app.ocmobile.data.Profiles.saveCurrent(t); profiles = app.ocmobile.data.Profiles.all() }
+            naming = false
+        }) { app.ocmobile.ui.components.OcTextField(t, { t = it }, placeholder = "Code, Quick, Offline…") }
     }
 }

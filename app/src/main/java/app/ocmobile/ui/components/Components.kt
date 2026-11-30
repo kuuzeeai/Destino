@@ -52,6 +52,8 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
@@ -81,6 +83,7 @@ import androidx.compose.ui.unit.sp
 import app.ocmobile.Graph
 import app.ocmobile.ui.theme.Ic
 import app.ocmobile.ui.theme.Oc
+import app.ocmobile.ui.theme.claudeTop
 
 @Composable
 fun Txt(
@@ -135,6 +138,7 @@ fun IconBtn(
     contentDescription: String? = app.ocmobile.ui.theme.iconLabel(icon),
 ) {
     // Kimi: top bar buttons are outlined circles
+    if (LocalInTopBar.current && Oc.look.id == "claude") return ClaudeCircleBtn(icon, onClick, tint = if (tint == Oc.c.textDim) Oc.c.text else tint, contentDescription = contentDescription)
     if (LocalInTopBar.current && Oc.look.id.kimiLike) return KimiCircleBtn(icon, onClick, tint = if (tint == Oc.c.textDim) Oc.c.text else tint, contentDescription = contentDescription)
     Box(
         // a finger gets at least 48 dp even when the button looks smaller
@@ -161,6 +165,7 @@ fun TopBar(
     right: @Composable RowScope.() -> Unit = {},
     serif: Boolean = false,
 ) {
+    if (Oc.look.id == "claude") return ClaudeTopBar(title, left, right)
     // cl0udly: the bar sits on a dark strip of sky with a pixel edge
     Box(Modifier.fillMaxWidth().statusBarsPadding().height(64.dp).padding(horizontal = 8.dp)) {
         Box(Modifier.align(Alignment.CenterStart)) { androidx.compose.runtime.CompositionLocalProvider(LocalInTopBar provides true) { left?.invoke() } }
@@ -176,6 +181,43 @@ fun TopBar(
             Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (Oc.look.id.kimiLike) 8.dp else 0.dp), content = right)
         }
     }
+}
+
+/**
+ * Alternative Claude, as in the new app: round buttons on a near-black strip, the screen's name large on
+ * the left under them, and the page starting below as a sheet with rounded top corners and a thin edge.
+ */
+@Composable
+private fun ClaudeTopBar(title: String?, left: @Composable (() -> Unit)?, right: @Composable RowScope.() -> Unit) {
+    val c = Oc.c
+    val top = c.claudeTop
+    Column(Modifier.fillMaxWidth().background(top).statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalInTopBar provides true) {
+                left?.invoke()
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), content = right)
+            }
+        }
+        if (title != null) Txt(title, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp), size = 30.sp, weight = FontWeight.SemiBold, maxLines = 1)
+        // the sheet's rounded top: drawn here so every screen under this bar gets it; only its top edge shows
+        Box(Modifier.fillMaxWidth().height(16.dp).clipToBounds().drawBehind {
+            val r = androidx.compose.ui.geometry.CornerRadius(24.dp.toPx())
+            val sheet = androidx.compose.ui.geometry.Size(size.width, size.height * 4)
+            drawRoundRect(c.bg, size = sheet, cornerRadius = r)
+            drawRoundRect(c.border, size = sheet, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+        })
+    }
+}
+
+/** Alternative Claude's header buttons: filled #2f2f2f circles. */
+@Composable
+internal fun ClaudeCircleBtn(icon: ImageVector, onClick: () -> Unit, tint: Color, contentDescription: String?) {
+    Box(
+        Modifier.size(44.dp).clip(CircleShape).background(Oc.c.surfaceHigh).tap(onClick = onClick)
+            .semantics { role = androidx.compose.ui.semantics.Role.Button; if (contentDescription != null) this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) { TopBarIcon(icon, tint, 22.dp) }
 }
 
 @Composable

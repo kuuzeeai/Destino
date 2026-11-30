@@ -211,10 +211,10 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 if (t == "retry" && st != null) {
                     val a = st.obj("action")
                     retries.update { it + (id to RetryInfo(st.str("message") ?: "Retrying…", a?.str("label"), a?.str("link"), a?.str("title"), st.str("next")?.toLongOrNull())) }
-                    if (st.str("message")?.contains("Free usage", ignoreCase = true) == true && prefs.providerId != FreeModels.POLLINATIONS_ID) fallToPollinations(id)
+                    if (st.str("message")?.contains("Free usage", ignoreCase = true) == true) fallToFree(id, prefs.providerId, "Zen")
                     // a 429 from Copilot is retried by OpenCode rather than failed
                     if (st.str("message")?.contains(ToolCallFix.COPILOT_CAPPED) == true && prefs.providerId == FreeModels.COPILOT_ID)
-                        fallToPollinations(id, "Copilot's free limit is used up — switched to GPT-OSS 20B (Pollinations)")
+                        fallToFree(id, FreeModels.COPILOT_ID, "Copilot")
                 } else retries.update { it - id }
             }
             "session.idle" -> p.str("sessionID")?.let { id -> val was = statuses.value[id]; statuses.update { it - id }; saveBusy(); if (was != null) finished(id) }
@@ -238,7 +238,7 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 // Copilot's month is used up: carry on with the model that needs no account
                 val sid = p.str("sessionID")
                 if (sid != null && msg?.contains(ToolCallFix.COPILOT_CAPPED) == true && prefs.providerId == FreeModels.COPILOT_ID)
-                    fallToPollinations(sid, "Copilot's free limit is used up — switched to GPT-OSS 20B (Pollinations)")
+                    fallToFree(sid, FreeModels.COPILOT_ID, "Copilot")
                 if (foreground) {
                     Sounds.play(Sounds.S.Error)
                     // a double knock for a failed reply, unlike the single tick of a finished one
@@ -309,16 +309,24 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
 
     fun setChatMemory(sessionId: String, on: Boolean) { prefs.setChatMemory(sessionId, on); ruled.remove(sessionId) }
 
-    suspend fun send(ctx: Context, sessionId: String, text: String, atts: List<Attachment>, keepParts: List<JsonObject> = emptyList()) {
+    /** [internal]: a message the app sends itself during a Mega search (a hint from a card, "write the report"). */
+    suspend fun send(ctx: Context, sessionId: String, text: String, atts: List<Attachment>, keepParts: List<JsonObject> = emptyList(), internal: Boolean = false) {
+        // a new message makes an undo final (OpenCode drops the reverted messages then)
+        Rewind.undone.remove(sessionId)
+        // a Mega search: the risk notice on the first one, its instructions and web rules on every message
+        val mega = MegaSearch.prepare(sessionId, text, internal)
         Sounds.play(Sounds.S.Send)
+        // the bubble first, in the same frame the input empties: the rules below may wait on the network
+        val localId = if (keepParts.isEmpty()) chat(sessionId).addLocalUser(mega?.text ?: text, atts) else null
         val dir = session(sessionId)?.directory
-        val ruleKey = prefs.permissionMode + "/" + prefs.memoryOn(sessionId) + "/" + prefs.memoryEnabled + "/" + Team.mode + Team.always.sorted() + Team.pool + prefs.teamMembers.hashCode()
+        val ruleKey = prefs.permissionMode + "/" + prefs.memoryOn(sessionId) + "/" + prefs.memoryEnabled + "/" + Team.mode + Team.always.sorted() + Team.pool + prefs.teamMembers.hashCode() +
+            (if (mega != null) "/mega/" + MegaSearch.ruleKey(sessionId) else "")
         if (ruled[sessionId] != ruleKey) runCatching {
-            api.setSessionPermission(sessionId, dir, permissionRules(sessionId = sessionId) ?: JsonArray(emptyList()))
+            val rules = (permissionRules(sessionId = sessionId) ?: JsonArray(emptyList())) + mega?.rules.orEmpty()
+            api.setSessionPermission(sessionId, dir, JsonArray(rules))
             ruled[sessionId] = ruleKey
         }
-        val localId = if (keepParts.isEmpty()) chat(sessionId).addLocalUser(text, atts) else null
-        val text = expandSlash(text)
+        val text = expandSlash(mega?.text ?: text)
         // fresh memory goes into the instructions before the request (the agent may have changed it in the last reply)
         if (prefs.memoryEnabled && !Graph.devices.isRemote) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Memory.sync() }
         try {
@@ -341,7 +349,10 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             // anonymous chat: tell the agent not to remember anything from it
             val anon = if (isIncognito(sessionId)) "This is an anonymous chat. Do not save anything from it to memory, notes or files outside the task." else null
             val memory = if (prefs.memoryOn(sessionId) && !Graph.devices.isRemote) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Memory.systemBlock() } else null
-            api.promptAsync(sessionId, dir, parts, prefs.providerId, prefs.modelId, prefs.agent, prefs.variant, listOfNotNull(Persona.instruction(), team, anon, memory).joinToString("\n\n").ifBlank { null })
+            api.promptAsync(
+                sessionId, dir, parts, mega?.provider ?: prefs.providerId, mega?.model ?: prefs.modelId, prefs.agent, if (mega?.model != null) "" else prefs.variant,
+                listOfNotNull(Persona.instruction(), team, anon, memory, mega?.system, Plot.INSTRUCTION).joinToString("\n\n").ifBlank { null },
+            )
         } catch (e: Exception) {
             localId?.let { chat(sessionId).dropLocal(it) }
             throw e
@@ -371,6 +382,22 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
      * Editing a message (and "retry"): revert the session to that message, together with the agent's
      * file changes, and send the new text; the original's attachments are kept.
      */
+    /** Undoes the agent's work from [m] on: those messages go and the files it changed come back as they were. */
+    suspend fun undoFrom(sessionId: String, m: ChatMessage) {
+        val dir = session(sessionId)?.directory
+        runCatching { api.abort(sessionId, dir) }
+        api.revert(sessionId, dir, m.id)
+        chats[sessionId]?.truncateFrom(m.id)
+        Rewind.undone[sessionId] = true
+    }
+
+    /** Brings back what undoFrom took away; possible until the next message is sent. */
+    suspend fun restoreUndone(sessionId: String) {
+        api.unrevert(sessionId, session(sessionId)?.directory)
+        Rewind.undone.remove(sessionId)
+        chats[sessionId]?.load()
+    }
+
     suspend fun edit(ctx: Context, sessionId: String, m: ChatMessage, text: String, atts: List<Attachment>) {
         val dir = session(sessionId)?.directory
         runCatching { api.abort(sessionId, dir) }
@@ -407,6 +434,8 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
             app.ocmobile.ui.components.MascotSignals.outcome = app.ocmobile.ui.components.Outcome(ok = true, sessionId = id)
         if (isIncognito(id)) return
         if (!(foreground && viewing == id)) doneUnseen.update { it + id }
+        // a Mega search pauses between steps (a hint, the report): only its end is worth a notification
+        if (MegaSearch.isMega(id) && (MegaSearch.quiet(id) || !prefs.megaNotify)) return
         Limits.checkSpending()
         val ctx = Graph.app
         if (foreground) {
@@ -440,8 +469,11 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
 
     private var switching = false
 
-    /** Zen or Copilot answered with a limit: switch to Pollinations (no account) and resend the last message. */
-    private fun fallToPollinations(id: String, toast: String = "Zen is capped — switched to GPT-OSS 20B (Pollinations)") {
+    /**
+     * Zen or Copilot answered with a limit: go on with a free model of another provider (Copilot when signed in)
+     * and resend the last message. With none, the retry card stays and offers the free options.
+     */
+    private fun fallToFree(id: String, capped: String, name: String) {
         if (switching) return
         switching = true
         Graph.scope.launch {
@@ -449,8 +481,12 @@ class ChatHub(private val api: OpenCodeApi, private val events: EventHub, privat
                 val last = chats[id]?.messages?.lastOrNull { it.info.isUser } ?: return@launch
                 val text = last.parts.filter { it.type == "text" && it.raw.str("synthetic") != "true" }.joinToString("\n") { it.text }
                 if (text.isBlank()) return@launch
-                FreeModels.enablePollinations()
-                toasts.tryEmit(toast)
+                val next = app.ocmobile.data.Limits.nextFree(avoid = capped)
+                when {
+                    next != null -> { prefs.providerId = next.first; prefs.modelId = next.second; prefs.variant = ""; toasts.tryEmit("$name's free limit is used up — switched to ${next.third}") }
+                    capped != FreeModels.COPILOT_ID && FreeModels.copilotAvailable() && FreeModels.enableCopilot() -> toasts.tryEmit("$name's free limit is used up — switched to GitHub Copilot")
+                    else -> return@launch
+                }
                 edit(Graph.app, id, last, text, emptyList())
             } catch (e: Exception) {
                 toasts.tryEmit(e.message ?: "Could not switch the model")

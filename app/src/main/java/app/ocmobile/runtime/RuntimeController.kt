@@ -138,6 +138,7 @@ class RuntimeController(
         w("/etc/hostname", "opencode-mobile\n")
         // apt inside proot can't drop privileges to the _apt user.
         w("/etc/apt/apt.conf.d/99proot", "APT::Sandbox::User \"root\";\nAcquire::Retries \"3\";\n")
+        Storage.slimApt(paths)
         val pem = app.assets.open("cacert.pem").use { it.readBytes() }
         for (p in listOf("/etc/ssl/certs/ca-certificates.crt", "/etc/ssl/cert.pem")) {
             val f = paths.host(p); f.parentFile?.mkdirs(); f.delete(); f.writeBytes(pem)
@@ -158,6 +159,7 @@ class RuntimeController(
 
     suspend fun supervise() = withContext(Dispatchers.IO) {
         stopRequested = false
+        Storage.slimApt(paths)
         var failures = 0
         var windowStart = System.currentTimeMillis()
         while (isActive && !stopRequested) {
@@ -275,9 +277,14 @@ class RuntimeController(
         p.exitValue()
     }
 
-    /** git, ripgrep and the like: without them the agent in Ubuntu is nearly useless. */
-    suspend fun installDevTools(onLine: (String) -> Unit): Int {
-        val script = "apt-get update && apt-get install -y --no-install-recommends git ripgrep curl ca-certificates openssh-client unzip less nano python3 build-essential"
+    /**
+     * git, ripgrep and the like: without them the agent in Ubuntu is nearly useless. Compilers (gcc, g++, make,
+     * about 250 MB) only when asked. Old uncompressed package lists go first, so the new ones are gzipped.
+     */
+    suspend fun installDevTools(compilers: Boolean = false, onLine: (String) -> Unit): Int {
+        Storage.slimApt(paths)
+        val pkgs = if (compilers) "build-essential" else "git ripgrep curl ca-certificates openssh-client unzip less nano python3"
+        val script = "rm -rf /var/lib/apt/lists/* && apt-get update && apt-get install -y --no-install-recommends $pkgs; rc=\$?; apt-get clean; exit \$rc"
         return runGuest(listOf("/bin/bash", "-lc", script), onLine = onLine)
     }
 

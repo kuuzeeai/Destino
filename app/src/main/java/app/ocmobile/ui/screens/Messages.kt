@@ -34,7 +34,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
@@ -128,7 +127,7 @@ fun UserBubble(m: ChatMessage, onImage: (String) -> Unit, onSelect: () -> Unit, 
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalAlignment = Alignment.End) {
         if (images.isNotEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                images.forEach { p -> p.raw.str("url")?.let { u -> ImageThumb(u, 132.dp, { onImage(u) }) } }
+                images.forEach { p -> p.raw.str("url")?.let { u -> ImageThumb(p.raw.str("preview") ?: u, 132.dp, { onImage(u) }) } }
             }
         }
         files.forEach { (name, src) ->
@@ -240,6 +239,10 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
                     IconBtn(Ic.More, { app.ocmobile.ui.components.MenuAnchor.rect = at; onLong() }, size = 40.dp, iconSize = 20.dp, tint = c.textDim)
                 }
             }
+            if (Graph.prefs.replyFiles) {
+                val files = remember(m.parts.size, info.time.completed) { changedFiles(m.parts) }
+                if (files.isNotEmpty()) ReplyFilesButton(files, Graph.chats.session(info.sessionID)?.directory)
+            }
             if (last) Txt((if (app.ocmobile.data.Persona.on) "cl0udly" else "OpenCode") + " can make mistakes. Check important changes.", size = 13.sp, color = c.textDim, modifier = Modifier.padding(top = 2.dp))
         } }
     }
@@ -266,8 +269,9 @@ fun AssistantBlock(m: ChatMessage, last: Boolean, onImage: (String) -> Unit, onL
             val p = seg[0]
             when (p.type) {
                 "text" -> if (p.text.isNotBlank()) androidx.compose.runtime.key(p.id) {
-                    // while it's typed, the block grows smoothly instead of jumping a line at a time
-                    androidx.compose.foundation.text.selection.SelectionContainer(if (running) Modifier.animateContentSize(androidx.compose.animation.core.spring(stiffness = 900f)) else Modifier) {
+                    // while it's typed, the block grows smoothly instead of jumping a line at a time; also in the last
+                    // reply after it ends, since the typing finishes a moment later than the reply
+                    androidx.compose.foundation.text.selection.SelectionContainer(if (running || last) Modifier.animateContentSize(androidx.compose.animation.core.spring(stiffness = 600f)) else Modifier) {
                         // solo el texto de las respuestas va un poco más pequeño (como «Pequeño» en Ajustes); el resto de la app no cambia
                         val dn = androidx.compose.ui.platform.LocalDensity.current
                         androidx.compose.runtime.CompositionLocalProvider(
@@ -374,14 +378,13 @@ private fun ErrorCard(name: String?, message: String, sessionId: String) {
     val c = Oc.c
     if (app.ocmobile.data.Limits.isLimit(name, message)) { LimitCard(message, sessionId); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val t = remember(name, message) { troubleOf(name, message) }
     var details by remember { mutableStateOf(false) }
     fun again() {
         val chat = Graph.chats.chat(sessionId)
         val last = chat.messages.lastOrNull { it.info.isUser } ?: return
         val text = userText(last)
-        if (text.isNotBlank()) scope.launch { runCatching { Graph.chats.edit(ctx, sessionId, last, text, emptyList()) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Couldn't send again") } }
+        if (text.isNotBlank()) Graph.scope.launch { runCatching { Graph.chats.edit(ctx, sessionId, last, text, emptyList()) }.onFailure { Graph.chats.toasts.tryEmit(it.message ?: "Couldn't send again") } }
     }
     // a calm card, not a red alarm: what happened, why, and the way on
     Column(Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(1.dp, if (t.quiet) c.border else c.danger.copy(alpha = .3f), Oc.round(18.dp)).padding(16.dp)) {
@@ -393,7 +396,7 @@ private fun ErrorCard(name: String?, message: String, sessionId: String) {
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (t.retry) SmallButton("Try again", { again() }, filled = true)
             if (t.compact) SmallButton("Compact chat", {
-                scope.launch { runCatching { Graph.api.summarize(sessionId, Graph.chats.session(sessionId)?.directory, Graph.prefs.providerId, Graph.prefs.modelId) } }
+                Graph.scope.launch { runCatching { Graph.api.summarize(sessionId, Graph.chats.session(sessionId)?.directory, Graph.prefs.providerId, Graph.prefs.modelId) } }
             }, filled = true)
             if (t.signIn) SmallButton("Sign in", { Graph.chats.openRequest.value = "route:connect:" + Graph.prefs.providerId.removeSuffix("-chat").let { if (it == "copilot") "github-copilot" else it } }, filled = true)
             if (t.model || t.signIn || t.compact) SmallButton("Change model", { app.ocmobile.ui.components.UiRequests.pickModel++ })
@@ -586,10 +589,9 @@ private fun LiveTerminal(command: String, output: String, inset: Boolean = true)
 @Composable
 fun PermissionCard(r: PermissionReq, directory: String?) {
     val c = Oc.c
-    val scope = rememberCoroutineScope()
     fun reply(kind: String) {
         Graph.chats.permissions.value = Graph.chats.permissions.value.filterNot { it.id == r.id }
-        scope.launch { runCatching { Graph.api.replyPermission(r.id, directory, kind) } }
+        Graph.scope.launch { runCatching { Graph.api.replyPermission(r.id, directory, kind) } }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(Oc.round(24.dp)).background(c.surface).border(1.dp, c.border, Oc.round(24.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -613,7 +615,6 @@ fun PermissionCard(r: PermissionReq, directory: String?) {
 @Composable
 fun QuestionPanel(q: QuestionReq, directory: String?) {
     val c = Oc.c
-    val scope = rememberCoroutineScope()
     val picked = remember(q.id) { q.questions.map { mutableStateListOf<String>() } }
     val custom = remember(q.id) { q.questions.map { mutableStateOf("") } }
     var page by remember(q.id) { mutableStateOf(0) }
@@ -622,10 +623,10 @@ fun QuestionPanel(q: QuestionReq, directory: String?) {
     fun done() { Graph.chats.questions.value = Graph.chats.questions.value.filterNot { it.id == q.id } }
     fun submit() {
         val answers = q.questions.indices.map { i -> picked[i].toList() + listOfNotNull(custom[i].value.trim().takeIf { it.isNotEmpty() }) }
-        done(); scope.launch { runCatching { Graph.api.replyQuestion(q.id, directory, answers) } }
+        done(); Graph.scope.launch { runCatching { Graph.api.replyQuestion(q.id, directory, answers) } }
     }
     fun next() { if (page < q.questions.lastIndex) page++ else submit() }
-    fun skip() { done(); scope.launch { runCatching { Graph.api.rejectQuestion(q.id, directory) } } }
+    fun skip() { done(); Graph.scope.launch { runCatching { Graph.api.rejectQuestion(q.id, directory) } } }
     val typed = custom[page].value.isNotBlank()
 
     Column(
@@ -687,10 +688,9 @@ fun QuestionPanel(q: QuestionReq, directory: String?) {
 @Composable
 fun PermissionPanel(r: PermissionReq, directory: String?) {
     val c = Oc.c
-    val scope = rememberCoroutineScope()
     fun reply(kind: String) {
         Graph.chats.permissions.value = Graph.chats.permissions.value.filterNot { it.id == r.id }
-        scope.launch { runCatching { Graph.api.replyPermission(r.id, directory, kind) } }
+        Graph.scope.launch { runCatching { Graph.api.replyPermission(r.id, directory, kind) } }
     }
     Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(Oc.round(22.dp)).background(c.surface).border(1.dp, c.border, Oc.round(22.dp)).padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -728,7 +728,7 @@ private fun QuestionResult(input: JsonObject?, state: JsonObject?) {
 
 /**
  * Text that arrives in chunks is typed out evenly: the shown part catches up with what arrived
- * within ~0.15 s, however much came at once. Finished text (history) is shown at once,
+ * within ~0.6 s, however much came at once, so a big chunk flows in instead of landing at once. Finished text (history) is shown at once,
  * a new reply ([live]) is typed from the first letter.
  * Words come out whole: a half-typed word never jumps to the next line, and the reply is laid out
  * once per word instead of on every frame.
@@ -750,7 +750,7 @@ private fun smoothText(target: String, live: Boolean): String {
             val dt = if (lastT == 0L) 1f / 60 else ((t - lastT) / 1e9f).coerceAtMost(0.05f)
             lastT = t
             val back = latest.value.length - shown
-            acc += maxOf(260f, back / 0.15f) * dt
+            acc += maxOf(120f, back / 0.6f) * dt
             val n = acc.toInt()
             if (n > 0) { acc -= n; shown = minOf(latest.value.length, shown + n) }
         }
@@ -796,7 +796,6 @@ private fun PartFileChip(p: Part) {
 private fun LimitCard(message: String, sessionId: String) {
     val c = Oc.c
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val next = remember { app.ocmobile.data.Limits.nextFree() }
     var details by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(Oc.round(18.dp)).background(c.surface).border(1.dp, c.border, Oc.round(18.dp)).padding(16.dp)) {
@@ -815,7 +814,7 @@ private fun LimitCard(message: String, sessionId: String) {
                 p.providerId = next.first; p.modelId = next.second; p.variant = ""
                 val last = Graph.chats.chat(sessionId).messages.lastOrNull { it.info.isUser }
                 val text = last?.parts?.filter { it.type == "text" && it.raw["synthetic"]?.toString() != "true" }?.joinToString("\n") { it.text }.orEmpty()
-                if (text.isNotBlank()) scope.launch { runCatching { Graph.chats.send(ctx, sessionId, text, emptyList()) } }
+                if (text.isNotBlank()) Graph.scope.launch { runCatching { Graph.chats.send(ctx, sessionId, text, emptyList()) } }
             }, Modifier.fillMaxWidth())
         }
         Txt(if (details) message else "Details", Modifier.padding(top = 10.dp).clickable { details = !details }, size = 13.sp, color = c.textDim)

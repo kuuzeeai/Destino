@@ -151,7 +151,8 @@ object Sync {
             if (!r.isSuccessful) error("memory: HTTP ${r.code}")
             val tmp = File(Graph.paths.downloads, "sync-memory").apply { deleteRecursively(); mkdirs() }
             MemoryIO.unzip(r.body.byteStream(), tmp)
-            MemoryIO.import(tmp, Memory.dir())
+            // a computer that merges against the last sync sends the result to take as is (removals included)
+            if (r.header("X-Memory-Exact") == "1") MemoryIO.replaceWith(tmp, Memory.dir()) else MemoryIO.import(tmp, Memory.dir())
             tmp.deleteRecursively()
         }
         Memory.sync()

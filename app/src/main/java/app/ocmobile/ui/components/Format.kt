@@ -24,6 +24,12 @@ object Fmt {
     /** [p] in percent (0..100). */
     fun percent(p: Double, digits: Int = 0): String = String.format(loc, "%.${digits}f%%", p)
 
+    /**
+     * The money line of a limit window: nothing for Go's own numbers (opencode.ai gives only a percent),
+     * "≈ \$1.20 of \$12" for the app's estimate.
+     */
+    fun spent(w: app.ocmobile.data.UsageWindow, sep: String = " of "): String? = if (w.official) null else "≈ " + money(w.used) + sep + money(w.limit)
+
     /** "1 reply", "2 replies". */
     fun count(n: Long, one: String, many: String) = "$n " + if (n == 1L) one else many
 }

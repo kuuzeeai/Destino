@@ -106,9 +106,15 @@ fun KimiModelPill(onClick: () -> Unit) {
             .border(1.dp, c.border, CircleShape).tap(scale = 0.97f, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Txt("OpenCode", size = 17.sp, maxLines = 1)   // the model runs through OpenCode, so that's what we say, in any look
-        Spacer(Modifier.width(7.dp))
-        Txt(name.removeSuffix(" Free"), Modifier.weight(1f, fill = false), size = 17.sp, color = c.textDim, maxLines = 1)
+        if (prefs.megaEnabled && prefs.megaArmed) {
+            Txt("Mega search", size = 17.sp, maxLines = 1)
+            Spacer(Modifier.width(7.dp))
+            Txt("beta", size = 15.sp, color = c.textDim, maxLines = 1)
+        } else {
+            Txt("OpenCode", size = 17.sp, maxLines = 1)   // the model runs through OpenCode, so that's what we say, in any look
+            Spacer(Modifier.width(7.dp))
+            Txt(name.removeSuffix(" Free"), Modifier.weight(1f, fill = false), size = 17.sp, color = c.textDim, maxLines = 1)
+        }
     }
 }
 
@@ -290,11 +296,20 @@ fun KimiModelPanel(onDismiss: () -> Unit, onMore: () -> Unit, onTeam: (() -> Uni
                             else -> Column(Modifier.heightIn(max = 600.dp).verticalScroll(rememberScrollState())) {
                                 if (featured.isEmpty()) Txt("No connected providers yet.", Modifier.padding(24.dp), color = c.textDim)
                                 featured.forEach { (pid, m) ->
-                                    val sel = prefs.providerId == pid && prefs.modelId == m.id
+                                    val sel = !prefs.megaArmed && prefs.providerId == pid && prefs.modelId == m.id
                                     KimiPanelRow(m.name.ifBlank { m.id }, describe(m), sel) {
                                         pickModel(pid, m)
                                         onDismiss()
                                     }
+                                }
+                                // saved setups: one tap switches model, agent and permission mode together
+                                app.ocmobile.data.Profiles.all().takeIf { it.isNotEmpty() }?.let { list ->
+                                    KimiDivider()
+                                    list.forEach { pr -> KimiPanelRow(pr.name, "Profile: " + listOf(pr.agent, pr.perm).filter { it.isNotBlank() }.joinToString(", "), !prefs.megaArmed && app.ocmobile.data.Profiles.isCurrent(pr)) { prefs.megaArmed = false; app.ocmobile.data.Profiles.apply(pr); onDismiss() } }
+                                }
+                                if (prefs.megaEnabled) {
+                                    KimiDivider()
+                                    KimiPanelRow("Mega search  beta", "Searches the web for a long time, up to your limits", prefs.megaArmed) { prefs.megaArmed = true; onDismiss() }
                                 }
                                 KimiDivider()
                                 KimiNavRow("More models", null) { page = "all" }

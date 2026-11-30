@@ -46,10 +46,16 @@ object DrawerSections {
         Section("team", "Sub-agents", Ic.Users, Route.Team),
         Section("connectors", "Connectors", Ic.Puzzle, Route.Connectors),
         Section("usage", "Usage", Ic.Chart, Route.Usage),
+        Section("reflect", "Reflect", Ic.Clock, Route.Reflect),
         Section("settings", "Settings", Ic.Sliders, Route.Settings),
     )
 
-    private fun order() = Graph.prefs.drawerSections.split(',').filter { it.isNotBlank() }
+    private fun order(): List<String> {
+        val o = Graph.prefs.drawerSections.split(',').filter { it.isNotBlank() }
+        // Reflect is new: it shows once in menus saved before it, and stays off if turned off after that
+        if (!Graph.prefs.reflectOffered) { Graph.prefs.reflectOffered = true; if ("reflect" !in o) (o + "reflect").also { Graph.prefs.drawerSections = it.joinToString(",") }.let { return it } }
+        return o
+    }
 
     fun shown(): List<Section> { val byKey = all.associateBy { it.key }; return order().mapNotNull { byKey[it] } }
 
@@ -73,6 +79,7 @@ fun SideMenuScreen(nav: Nav) {
     val c = Oc.c
     val prefs = Graph.prefs
     var recentPick by remember { mutableStateOf(false) }
+    var groupPick by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().screenBackdrop("SideMenu")) {
         TopBar("Side menu", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp)) {
@@ -98,7 +105,7 @@ fun SideMenuScreen(nav: Nav) {
             SettingsGroup {
                 SettingsRow("Recent chats", subtitle = if (prefs.drawerRecent == "all") "All of them" else "The last ${prefs.drawerRecent}", icon = Ic.Chat, onClick = { recentPick = true })
                 SettingsRow("Pinned on top", icon = Ic.Pin, trailing = { OcSwitch(prefs.drawerPinned) { prefs.drawerPinned = it } })
-                if (Oc.look.id == "cloud") SettingsRow("Group by day", subtitle = "Today, Yesterday, Earlier", icon = Ic.Clock, trailing = { OcSwitch(prefs.drawerByDay) { prefs.drawerByDay = it } })
+                SettingsRow("Group chats", subtitle = GROUPS.first { it.first == prefs.group() }.second, icon = Ic.Clock, onClick = { groupPick = true })
                 if (Oc.look.id == "cloud") SettingsRow("Icon by chat kind", subtitle = "Code, task, research, writing", icon = Ic.Code, trailing = { OcSwitch(prefs.drawerChatIcons) { prefs.drawerChatIcons = it } })
                 SettingsRow("Sub-agent count", icon = Ic.Users, trailing = { OcSwitch(prefs.drawerHelpers) { prefs.drawerHelpers = it } })
                 SettingsRow("Working and done marks", icon = Ic.Bell, trailing = { OcSwitch(prefs.drawerStatus) { prefs.drawerStatus = it } })
@@ -114,6 +121,7 @@ fun SideMenuScreen(nav: Nav) {
             Txt("Settings stay reachable from the cloud button on top even with the section hidden.", Modifier.padding(horizontal = 24.dp), size = 13.sp, color = c.textDim)
         }
     }
+    if (groupPick) ChoiceDialog("Group chats", GROUPS.map { Triple(it.first, it.second, null) }, prefs.group(), { prefs.listGroup = it }) { groupPick = false }
     if (recentPick) ChoiceDialog(
         "Recent chats",
         listOf("8", "12", "20", "40", "all").map { Triple(it, if (it == "all") "All of them" else "The last $it", null) },

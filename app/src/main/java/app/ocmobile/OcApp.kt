@@ -38,7 +38,11 @@ class OcApp : Application() {
 /** Single place where dependencies are wired up: the app is small, no DI framework needed. */
 object Graph {
     lateinit var app: Application
-    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    // one failed background job (a dropped connection, a file gone) shows as a toast instead of closing the app
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        android.util.Log.e("cl0udly", "background job failed", e)
+        if (::chats.isInitialized) chats.toasts.tryEmit(e.message?.take(200) ?: "Something went wrong")
+    })
     lateinit var prefs: Prefs
     /** False in UI previews, where the app never started. */
     fun isPrefsReady() = ::prefs.isInitialized

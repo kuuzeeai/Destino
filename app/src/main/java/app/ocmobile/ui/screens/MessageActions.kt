@@ -48,6 +48,9 @@ fun MessageActionsSheet(
     onRetry: (() -> Unit)?,
     onFork: () -> Unit,
     onDelete: () -> Unit,
+    sessionId: String? = null,
+    onQuote: ((String) -> Unit)? = null,
+    onUndo: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
@@ -57,11 +60,18 @@ fun MessageActionsSheet(
         else listOfNotNull(m.info.modelName, m.info.cost?.takeIf { it > 0 }?.let { app.ocmobile.ui.components.Fmt.price(it) }).joinToString("   ").ifBlank { null }
     val items = buildList {
         if (text.isNotBlank()) {
-            add(FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(text)); app.ocmobile.ui.components.copiedNote() })
+            add(FloatItem("Copy", Ic.Copy) { clip.setText(AnnotatedString(messagePlain(m))); app.ocmobile.ui.components.copiedNote() })
+            add(FloatItem("Copy as Markdown", Ic.Code) { clip.setText(AnnotatedString(text)); app.ocmobile.ui.components.copiedNote() })
             add(FloatItem("Select text", Ic.IBeam, act = onSelect))
+            onQuote?.let { q -> add(FloatItem("Attach as context", Ic.Menu) { q(text) }) }
+        }
+        sessionId?.let { sid ->
+            if (Chapters.title(sid, m.id) != null) add(FloatItem("Remove chapter", Ic.Pin) { Chapters.unpin(sid, m.id) })
+            else add(FloatItem("Pin as chapter", Ic.Pin) { Chapters.pin(sid, m.id, Chapters.titleFrom(messagePlain(m))) })
         }
         onEdit?.let { add(FloatItem("Edit", Ic.Edit, act = it)) }
         onRetry?.let { add(FloatItem("Retry", Ic.Refresh, act = it)) }
+        onUndo?.let { add(FloatItem("Undo from here", Ic.Undo, act = it)) }
         add(FloatItem("Fork from here", Ic.Branch, act = onFork))
         if (text.isNotBlank()) add(FloatItem("Share", Ic.Share) {
             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), null))

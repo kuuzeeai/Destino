@@ -257,7 +257,7 @@ internal fun MemberDialog(old: Team.Member?, onDelete: (() -> Unit)?, onDismiss:
 
 /** Pick a model from the connected providers; [allowChatModel] adds a "same as in chat" item. */
 @Composable
-private fun ModelPicker(onDismiss: () -> Unit, allowChatModel: Boolean = false, onPick: (String, String) -> Unit) {
+internal fun ModelPicker(onDismiss: () -> Unit, allowChatModel: Boolean = false, onPick: (String, String) -> Unit) {
     val providers by Graph.catalog.providers.collectAsState()
     var query by remember { mutableStateOf("") }
     PickerFrame("Choose a model", onDismiss, skipHalf = false) {

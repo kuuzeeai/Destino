@@ -2,6 +2,7 @@ package app.ocmobile.ui.theme
 
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.Font
@@ -55,7 +56,15 @@ private fun pal(
 )
 
 object Looks {
-    val claude = Look("claude", "Warm", "Soft and warm, with serif replies", DarkColors, LightColors)
+    // Alternative Claude: the new Claude app one to one (colors taken from its screenshots): a near-black
+    // strip on top, the content on a #151515 sheet with rounded corners, #20201f cards, round #2f2f2f
+    // buttons, a one-line input with a white voice button, serif greetings and replies
+    val claude = Look(
+        "claude", "Alternative Claude", "The new Claude app, one to one",
+        pal(true, 0xFF151515, 0xFF20201F, 0xFF2F2F2F, 0xFFF0EFEC, 0xFF9B9A94, 0xFF2E2E2C, 0xFFD97757, 0xFF2A78D6, 0xFF20201F, 0xFF1B1B1A, 0xFF0B2547),
+        pal(false, 0xFFFAF9F5, 0xFFFFFFFF, 0xFFEDEBE4, 0xFF1F1E1D, 0xFF73726C, 0xFFE3E0D6, 0xFFC6613F, 0xFF2A78D6, 0xFFF0EEE6, 0xFFF3F1EA, 0xFFD6E4F7),
+        compact = true, radius = 0.6f,
+    )
     val terminal = Look("terminal", "OpenCode · Terminal", "Monospace, square corners, like the TUI", TerminalDark, TerminalLight, frame = "terminal")
     val desktop = Look("desktop", "OpenCode · Desktop", "Flat panels and Inter, like the desktop app", DesktopDark, DesktopLight, frame = "desktop")
 
@@ -121,6 +130,9 @@ object Looks {
     fun of(id: String): Look = all.firstOrNull { it.id == id } ?: cloud
 }
 
+/** The strip above the sheet in Alternative Claude: darker than the page in dark mode, a shade under it in light. */
+val OcColors.claudeTop: Color get() = if (isDark) Color(0xFF0B0B0B) else Color(0xFFF0EEE6)
+
 /** Looks on the Kimi frame: round buttons, model pill on top, mascot on the home screen. */
 val String.kimiLike: Boolean get() = this == "kimi" || this == "cloud"
 
@@ -142,6 +154,23 @@ fun androidx.compose.ui.Modifier.screenBackdrop(variant: String): androidx.compo
 @androidx.compose.runtime.Composable
 fun androidx.compose.ui.Modifier.lookBackdrop(home: Boolean = false): androidx.compose.ui.Modifier {
     val c = Oc.c
+    // your own picture behind the chat, covered by the background color so the text stays readable
+    val pic = app.ocmobile.Graph.prefs.chatBackground
+    if (!home && pic.isNotBlank()) {
+        val img = androidx.compose.runtime.remember(pic) {
+            runCatching {
+                val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(pic, o)
+                // about screen size is enough: a full photo would take tens of MB
+                var s = 1; while (o.outWidth / (s * 2) >= 1080 && o.outHeight / (s * 2) >= 1080) s *= 2
+                android.graphics.BitmapFactory.decodeFile(pic, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
+            }.getOrNull()
+        }
+        if (img != null) {
+            val dim = (app.ocmobile.Graph.prefs.chatBgDim.toIntOrNull() ?: 70).coerceIn(0, 90) / 100f
+            return this.background(c.bg).drawBehind { coverImage(img); drawRect(c.bg.copy(alpha = dim)) }
+        }
+    }
     // cl0udly: on home and in chat the clouds are only at the top, the input area stays clean
     if (Oc.look.id == "cloud") return with(app.ocmobile.ui.components.CloudBackdrop) { backdrop(c.bg, c.isDark, if (home) "home" else "chat", topOnly = true) }
     if (Oc.look.id != "notebook") return this.background(c.bg)
@@ -151,4 +180,14 @@ fun androidx.compose.ui.Modifier.lookBackdrop(home: Boolean = false): androidx.c
         while (y < size.height) { drawRect(c.border.copy(alpha = 0.55f), androidx.compose.ui.geometry.Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, 1f)); y += step }
         drawRect(c.accent.copy(alpha = 0.3f), androidx.compose.ui.geometry.Offset(12.dp.toPx(), 0f), androidx.compose.ui.geometry.Size(1.dp.toPx(), size.height))
     }
+}
+
+/** Draws [img] to fill the area, cut to its proportions (like ContentScale.Crop). */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.coverImage(img: androidx.compose.ui.graphics.ImageBitmap) {
+    val k = maxOf(size.width / img.width, size.height / img.height)
+    val sw = (size.width / k).toInt().coerceIn(1, img.width); val sh = (size.height / k).toInt().coerceIn(1, img.height)
+    drawImage(
+        img, androidx.compose.ui.unit.IntOffset((img.width - sw) / 2, (img.height - sh) / 2), androidx.compose.ui.unit.IntSize(sw, sh),
+        dstSize = androidx.compose.ui.unit.IntSize(size.width.toInt(), size.height.toInt()),
+    )
 }

@@ -79,7 +79,7 @@ private fun UsageCard(title: String, w: UsageWindow) {
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth()) {
             Txt(resetText(w), size = 16.sp, color = c.textDim, modifier = Modifier.weight(1f))
-            Txt("${money(w.used)} / ${money(w.limit)}", size = 16.sp, color = c.textDim)
+            app.ocmobile.ui.components.Fmt.spent(w, " / ")?.let { Txt(it, size = 16.sp, color = c.textDim) }
         }
     }
 }
@@ -120,7 +120,7 @@ private fun UsageHero(snap: app.ocmobile.data.UsageSnapshot) {
                         Box(Modifier.padding(top = 6.dp).size(8.dp).clip(Oc.round(4.dp)).background(tint(w, a)))
                         Spacer(Modifier.width(8.dp))
                         Column {
-                            Txt("$name  ${money(w.used)} / ${money(w.limit)}", size = 14.sp)
+                            Txt("$name  " + (app.ocmobile.ui.components.Fmt.spent(w, " / ") ?: app.ocmobile.ui.components.Fmt.percent(w.percent)), size = 14.sp)
                             Txt(resetText(w), size = 12.sp, color = c.textDim)
                         }
                     }
@@ -139,8 +139,8 @@ private fun DailyBars(days: List<Double>) {
     LaunchedEffect(Unit) { grow.animateTo(1f, androidx.compose.animation.core.tween(700, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(24.dp)).background(c.surface).border(1.dp, c.border, Oc.round(24.dp)).padding(18.dp)) {
         Row(Modifier.fillMaxWidth()) {
-            Txt("Today ${money(days.lastOrNull() ?: 0.0)}", size = 15.sp, modifier = Modifier.weight(1f))
-            Txt("14 days ${money(days.sum())}", size = 13.sp, color = c.textDim)
+            Txt("Today ≈ ${money(days.lastOrNull() ?: 0.0)}", size = 15.sp, modifier = Modifier.weight(1f))
+            Txt("14 days ≈ ${money(days.sum())}", size = 13.sp, color = c.textDim)
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth().height(90.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.Bottom) {
@@ -164,15 +164,15 @@ fun UsageScreen(nav: Nav) {
     var info by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf(false) }
 
-    LaunchedEffect(Unit) { Graph.usage.recompute(); runCatching { Graph.usage.backfill() } }
+    LaunchedEffect(Unit) { Graph.usage.recompute(); Graph.usage.refreshOfficial(force = true); runCatching { Graph.usage.backfill() } }
 
     Column(Modifier.fillMaxSize().screenBackdrop("UsageScreen1")) {
         TopBar("Usage", left = { IconBtn(Ic.Back, { nav.pop() }) }, right = { IconBtn(Ic.Info, { info = true }) })
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             UsageHero(snap)
-            SectionLabel("Last 14 days", Modifier.padding(bottom = 0.dp))
+            SectionLabel("Last 14 days, estimated", Modifier.padding(bottom = 0.dp))
             DailyBars(snap.daily)
-            SectionLabel("Models · last 30 days", Modifier.padding(bottom = 0.dp))
+            SectionLabel("Models, last 30 days, estimated", Modifier.padding(bottom = 0.dp))
             if (snap.byModel.isEmpty()) {
                 Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(Oc.round(24.dp)).background(c.surface).padding(20.dp)) {
                     Txt("No paid usage yet", size = 20.sp)
@@ -185,7 +185,7 @@ fun UsageScreen(nav: Nav) {
                             title = m.model.ifBlank { "unknown" }, subtitle = "${m.provider} · ${app.ocmobile.ui.components.Fmt.count(m.messages.toLong(), "reply", "replies")} · ${app.ocmobile.ui.components.Fmt.tokens(m.tokens)} tokens",
                             trailing = {
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Txt(money(m.cost), size = 17.sp)
+                                    Txt("≈ " + money(m.cost), size = 17.sp)
                                     val share = if (snap.totalMonth > 0) (m.cost / snap.totalMonth).toFloat() else 0f
                                     Box(Modifier.padding(top = 6.dp).width(56.dp).height(3.dp).clip(Oc.round(2.dp)).background(c.border)) {
                                         Box(Modifier.fillMaxHeight().fillMaxWidth(share.coerceIn(0.02f, 1f)).background(c.accent))
@@ -198,11 +198,12 @@ fun UsageScreen(nav: Nav) {
             }
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 SmallButton("Edit limits", { edit = true })
-                SmallButton(if (refreshing) "Refreshing…" else "Refresh", { scope.launch { Graph.usage.backfill() } })
+                SmallButton(if (refreshing) "Refreshing…" else "Refresh", { Graph.usage.refreshOfficial(force = true); scope.launch { Graph.usage.backfill() } })
                 if (refreshing) Spinner(18.dp, stroke = 2.dp)
             }
             Txt(
-                "Tracked from ${app.ocmobile.ui.components.Fmt.count(snap.tracked.toLong(), "reply", "replies")} on this device. Totals for the last 30 days: ${money(snap.totalMonth)}.",
+                (snap.officialAt?.let { "Limits from opencode.ai, updated ${((System.currentTimeMillis() - it) / 60_000).let { m -> if (m < 1) "just now" else "$m min ago" }}. " } ?: "Limits estimated on this device. ") +
+                    "Costs below are list prices of ${app.ocmobile.ui.components.Fmt.count(snap.tracked.toLong(), "reply", "replies")} seen here, about ${money(snap.totalMonth)} in 30 days.",
                 size = 14.sp, color = c.textDim, modifier = Modifier.padding(horizontal = 20.dp), lineHeight = 20.sp,
             )
         }
@@ -210,9 +211,10 @@ fun UsageScreen(nav: Nav) {
 
     if (info) OcDialog("How this is counted", { info = false }) {
         Txt(
-            "OpenCode has no public API for the remaining Go allowance, so the app adds up the cost of every reply that passed through this phone's server " +
-                "over rolling windows of 5 hours, 7 days and 30 days, and compares it with the limits you set (defaults are the published Go limits: " +
-                "\$12 / \$30 / \$60). Usage from other devices or the website is not included — the official numbers live at opencode.ai/console.",
+            "With an OpenCode Go key, the three limits are read from opencode.ai: the same percents and reset times as opencode.ai/console, " +
+                "including usage from other devices. Without a key the app adds up the list price of every reply that passed through this server " +
+                "over rolling windows of 5 hours, 7 days and 30 days and compares it with the limits you set (\$12 / \$30 / \$60 by default); " +
+                "usage elsewhere is not seen then. Per-model and per-day costs are always that estimate.",
             size = 15.sp, color = Oc.c.textDim, lineHeight = 22.sp,
         )
     }

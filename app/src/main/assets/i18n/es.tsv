@@ -1428,3 +1428,298 @@ Summary	Resumen
 Request	Solicitud
 Response	Respuesta
 Message	Mensaje
+background job failed	falló una tarea en segundo plano
+vLLM, LM Studio, llama.cpp, OpenRouter-like proxies	vLLM, LM Studio, llama.cpp y proxies tipo OpenRouter
+Ollama on this or another computer	Ollama en este u otro computador
+Servers that speak the Messages API	Servidores compatibles con la API Messages
+Pollinations no longer works without a key. 	Pollinations ya no funciona sin clave. 
+Pick another model.	Elige otro modelo.
+not a git repository	no es un repositorio git
+Telegram bot	Bot de Telegram
+Answers in Telegram with this agent	Responde en Telegram con este agente
+Bot token	Token del bot
+Mega search cancelled	Mega búsqueda cancelada
+no time limit	sin límite de tiempo
+no token limit	sin límite de tokens
+the time limit is up	se acabó el tiempo
+it opened the most pages allowed	abrió el máximo de páginas permitido
+the token budget is used	se usó todo el presupuesto de tokens
+Couldn't ask for the report	No se pudo pedir el informe
+formula ends too early	la fórmula termina muy pronto
+missing )	falta )
+Files · 3	Archivos · 3
+Kinds: 	Tipos: 
+Folders: 	Carpetas: 
+Chat names:	Nombres de chats:
+} after it will be deleted from the chat.	} después de él se borrará del chat.
+Files the agent changed from there go back to how they were: 	Los archivos que el agente cambió desde ahí vuelven a como estaban: 
+. Your own edits to them since then are lost too.	. Tus propios cambios en ellos desde entonces también se pierden.
+} it ran can't be undone (installs, git push, deleted files outside the project stay as they are): 	} que ejecutó no se pueden deshacer (instalaciones, git push y archivos borrados fuera del proyecto se quedan como están): 
+Anything it sent to websites stays sent.	Lo que envió a sitios web queda enviado.
+needs a Pollinations key	necesita una clave de Pollinations
+Profile: 	Perfil: 
+Mega search	Mega búsqueda
+Beta · searches the web for a long time	Beta · busca en la web durante mucho tiempo
+Dictate, or hold to talk	Dicta, o mantén pulsado para hablar
+Mega search  beta	Mega búsqueda  beta
+Searches the web for a long time, up to your limits	Busca en la web durante mucho tiempo, hasta tus límites
+Reflect	Reflexión
+Go limits come from opencode.ai: the same percents as the console	Los límites de Go vienen de opencode.ai: los mismos porcentajes que en la consola
+Sending is smooth: no jumps with text or pictures, the reply types out evenly	Enviar es fluido: sin saltos con texto o imágenes, y la respuesta se escribe de forma pareja
+Your message goes to the top with room below for the reply, like in Claude	Tu mensaje sube arriba y deja espacio abajo para la respuesta, como en Claude
+Space used in Local server: see where it went and free it up	Espacio usado en el servidor local: mira en qué se fue y libéralo
+The agent knows your time zone	El agente conoce tu zona horaria
+New look: Alternative Claude	Nuevo aspecto: Claude alternativo
+Major bug fix: error 413 with Pollinations, crashes, the input hiding a draft	Corrección importante: error 413 con Pollinations, cierres inesperados y el campo de texto que escondía un borrador
+Reflect: your time with cl0udly over a week, a month or a year	Reflexión: tu tiempo con cl0udly durante una semana, un mes o un año
+Tabs at the bottom, chats grouped by day, state or folder, a small + menu	Pestañas abajo, chats agrupados por día, estado o carpeta y un menú + pequeño
+A Files button under a reply; folder and branch above the input in code chats	Un botón Archivos bajo la respuesta; carpeta y rama sobre el campo de texto en chats de código
+Hold the mic to dictate; code wrap, + and − in changes, text size	Mantén el micrófono para dictar; ajuste de línea en el código, + y − en los cambios, tamaño del texto
+Your own server, agent editing, profiles, integrations, plots, edit or undo a message	Tu propio servidor, edición de agentes, perfiles, integraciones, gráficas, editar o deshacer un mensaje
+All of it is in Settings → Layout, each one can be turned off	Todo está en Ajustes → Diseño, y cada cosa se puede desactivar
+OpenCode Go, from opencode.ai	OpenCode Go, desde opencode.ai
+OpenCode Go, estimated	OpenCode Go, estimado
+Your limits, estimated	Tus límites, estimados
+Looking for the first pages…	Buscando las primeras páginas…
+Paused	En pausa
+Searching: 	Buscando: 
+Searched: 	Buscó: 
+Couldn't open this page	No se pudo abrir esta página
+Read: 	Leyó: 
+Skip site	Saltar sitio
+Next up	A continuación
+Go deeper	Profundizar
+Resume	Reanudar
+no token budget	sin presupuesto de tokens
+Before the first Mega search	Antes de la primera Mega búsqueda
+The model opens websites on its own, without asking about each one.	El modelo abre sitios web por su cuenta, sin preguntar por cada uno.
+Pages can contain text written to trick the model. 	Las páginas pueden contener texto escrito para engañar al modelo. 
+It only reads pages unless you allow more in settings.	Solo lee páginas, a menos que permitas más en los ajustes.
+You allowed it to do more than read pages.	Permitiste que haga más que leer páginas.
+You can pause or stop at any moment and keep what it found.	Puedes pausar o detener en cualquier momento y conservar lo que encontró.
+I understand	Entiendo
+Change limits	Cambiar límites
+Start search	Iniciar búsqueda
+A long web search: the model opens site after site until it has an answer or reaches your limits. The chat shows the planet and a card for each page, and you can steer it while it works. Beta.	Una búsqueda larga en la web: el modelo abre sitio tras sitio hasta tener una respuesta o llegar a tus límites. El chat muestra el planeta y una tarjeta por cada página, y puedes guiarlo mientras trabaja. Beta.
+Show in the model menu	Mostrar en el menú de modelos
+Pick it there before you send	Elígela ahí antes de enviar
+Model that searches	Modelo que busca
+The one picked in the chat	El elegido en el chat
+1 hour	1 hora
+2 hours	2 horas
+No limit	Sin límite
+Sites per search	Sitios por búsqueda
+Token budget	Presupuesto de tokens
+Directions at once	Direcciones a la vez
+With no limit it runs until you stop it. Keep an eye on it.	Sin límite, sigue hasta que lo detengas. Vigílalo.
+What it may do	Lo que puede hacer
+Allowed	Permitido
+Read pages	Leer páginas
+Read and save files	Leer y guardar archivos
+Also run commands	También ejecutar comandos
+Ask before short links	Preguntar antes de enlaces cortos
+bit.ly, t.co and the like wait for your yes	bit.ly, t.co y similares esperan tu aprobación
+Reading only is the safest: pages can contain text written to trick the model.	Solo leer es lo más seguro: las páginas pueden contener texto escrito para engañar al modelo.
+Sites	Sitios
+Never open	Nunca abrir
+one per line	uno por línea
+Check first	Revisar primero
+e.g. wikipedia.org	p. ej. wikipedia.org
+Report	Informe
+Format	Formato
+Short	Corto
+Detailed	Detallado
+Comparison table	Tabla comparativa
+Also save as a file	Guardar también como archivo
+A .md in the outbox, linked in the chat	Un .md en la bandeja de salida, con enlace en el chat
+Save the key facts to memory	Guardar los datos clave en la memoria
+Notify when it's done	Avisar cuando termine
+The search runs on the server, so you can close the app	La búsqueda corre en el servidor, así que puedes cerrar la app
+Animation	Animación
+Reduced	Reducida
+Full plays the solar system once per app start, then only the flight to Earth. Off shows the list alone.	Completa muestra el sistema solar una vez al abrir la app y luego solo el vuelo hacia la Tierra. Apagada muestra solo la lista.
+Show the risk notice again	Mostrar de nuevo el aviso de riesgos
+The notice will show before the next search	El aviso saldrá antes de la próxima búsqueda
+Never	Nunca
+New agent	Nuevo agente
+Name, e.g. reviewer	Nombre, p. ej. revisor
+What it's for (shown in the agent list)	Para qué sirve (se muestra en la lista de agentes)
+How it should work, added to OpenCode's own prompt	Cómo debe trabajar, se añade a las instrucciones propias de OpenCode
+Temperature 0–2 (empty: the model's default)	Temperatura 0–2 (vacío: la del modelo)
+May do without asking	Puede hacer sin preguntar
+Edit files	Editar archivos
+Run commands	Ejecutar comandos
+Open web pages	Abrir páginas web
+"Mode" follows the chat's permission mode.	«Modo» sigue el modo de permisos del chat.
+Couldn't save the agent	No se pudo guardar el agente
+Chapter	Capítulo
+Chapters	Capítulos
+Undone. Your next message makes it final.	Deshecho. Tu próximo mensaje lo hace definitivo.
+Couldn't restore	No se pudo restaurar
+Add a hint while it searches	Añade una pista mientras busca
+Reply or hold to talk	Responde o mantén pulsado para hablar
+Edit an earlier message?	¿Editar un mensaje anterior?
+Undo from here?	¿Deshacer desde aquí?
+The chat goes back to this message and the agent answers your new text.	El chat vuelve a este mensaje y el agente responde tu texto nuevo.
+The chat goes back to before this reply.	El chat vuelve a antes de esta respuesta.
+Nothing after it is lost.	No se pierde nada de lo que viene después.
+Until you send the next message, Restore brings it all back.	Hasta que envíes el siguiente mensaje, Restaurar lo trae todo de vuelta.
+Files in this chat	Archivos de este chat
+Pollinations key	Clave de Pollinations
+Your own server	Tu propio servidor
+Without a key Pollinations now takes only short prompts, shorter than OpenCode's own. With a key from enter.pollinations.ai it works again; requests are paid from your Pollinations balance.	Sin clave, Pollinations ahora solo acepta mensajes cortos, más cortos que los propios de OpenCode. Con una clave de enter.pollinations.ai vuelve a funcionar; las solicitudes se pagan con tu saldo de Pollinations.
+Get a key	Obtener una clave
+Name, e.g. Home server	Nombre, p. ej. Servidor de casa
+API key (leave empty if none)	Clave de API (déjala vacía si no hay)
+Asking the server…	Preguntando al servidor…
+Find models	Buscar modelos
+The server didn't list its models. Type a model name below.	El servidor no listó sus modelos. Escribe un nombre de modelo abajo.
+Model name, e.g. llama3.1:8b	Nombre del modelo, p. ej. llama3.1:8b
+Alternative Claude	Claude alternativo
+Needs you	Te necesitan
+New replies	Respuestas nuevas
+Other	Otros
+This folder isn't a git repository yet.	Esta carpeta todavía no es un repositorio git.
+Start a repository here	Iniciar un repositorio aquí
+up to date	al día
+No changes	Sin cambios
+What changed	Qué cambió
+Commit all	Confirmar todo
+Pull	Traer
+Push	Subir
+Last commits	Últimos commits
+Type or hold to talk	Escribe o mantén pulsado para hablar
+Integrations	Integraciones
+Bots and bridges: a Telegram or Discord bot that answers with your agent, a webhook, anything. Their chats show in the chat list with the history. Ask cl0udly to "make a Telegram bot integration" and it appears here.	Bots y puentes: un bot de Telegram o Discord que responde con tu agente, un webhook, lo que sea. Sus chats aparecen en la lista de chats con el historial. Pídele a cl0udly «haz una integración de bot de Telegram» y aparecerá aquí.
+None yet. They live in ~/.config/opencode/integrations inside the environment.	Ninguna todavía. Viven en ~/.config/opencode/integrations dentro del entorno.
+Running	En ejecución
+Runs: 	Ejecuta: 
+Save and start	Guardar e iniciar
+Couldn't start it	No se pudo iniciar
+By day	Por día
+By state	Por estado
+By folder	Por carpeta
+No groups	Sin grupos
+Layout	Diseño
+Tabs at the bottom	Pestañas abajo
+Show tabs	Mostrar pestañas
+The side menu still opens every section	El menú lateral sigue abriendo todas las secciones
+Keep them in chats	Mantenerlas en los chats
+Off: a chat takes the whole screen	Apagado: el chat ocupa toda la pantalla
+Chat list	Lista de chats
+Group chats	Agrupar chats
+Sections, Reflect among them, and what the list shows	Secciones, entre ellas Reflexión, y lo que muestra la lista
+Message field	Campo de mensaje
+The + button	El botón +
+A small menu, the rest under More	Un menú pequeño, el resto en Más
+The full sheet	La hoja completa
+Folder and branch above it	Carpeta y rama encima
+In code chats; a tap opens Git	En chats de código; al tocar se abre Git
+Hold the mic to dictate	Mantén el micrófono para dictar
+Let go and the words go into the field	Suelta y las palabras pasan al campo
+Replies and search	Respuestas y búsqueda
+Changed files under a reply	Archivos cambiados bajo una respuesta
+A Files button that lists and opens them	Un botón Archivos que los lista y los abre
+Search finds projects	La búsqueda encuentra proyectos
++ and − in changes	+ y − en los cambios
+Code text size	Tamaño del texto del código
+Everything here only changes how the app is laid out; nothing is sent anywhere.	Todo esto solo cambia cómo se organiza la app; no se envía nada a ningún lado.
+Small menu	Menú pequeño
+Full sheet	Hoja completa
+What needs fixing?	¿Qué hay que arreglar?
+Let's noodle	Pensemos juntos
+Copy as Markdown	Copiar como Markdown
+Attach as context	Adjuntar como contexto
+Remove chapter	Quitar capítulo
+Pin as chapter	Fijar como capítulo
+Undo from here	Deshacer desde aquí
+Its own model, instructions and permissions	Su propio modelo, instrucciones y permisos
+Profiles	Perfiles
+A model, an agent and a permission mode under one name, switched in one tap from the model menu.	Un modelo, un agente y un modo de permisos bajo un nombre, que se cambia con un toque desde el menú de modelos.
+Save the current setup	Guardar la configuración actual
+The model, agent and permission mode you use now	El modelo, agente y modo de permisos que usas ahora
+Name the profile	Ponle nombre al perfil
+Code, Quick, Offline…	Código, Rápido, Sin conexión…
+Space used	Espacio usado
+git, ripgrep, curl, python3, about 120 MB	git, ripgrep, curl, python3, unos 120 MB
+Install compilers	Instalar compiladores
+gcc, g++, make for building code, about 250 MB	gcc, g++, make para compilar código, unos 250 MB
+Previous OpenCode	OpenCode anterior
+Package cache	Caché de paquetes
+Your chats and projects	Tus chats y proyectos
+Ubuntu and installed tools	Ubuntu y herramientas instaladas
+Freeing deletes the previous OpenCode (it also goes by itself three days after an update) and downloaded packages. Chats, projects and settings stay.	Liberar borra el OpenCode anterior (también se borra solo tres días después de una actualización) y los paquetes descargados. Los chats, proyectos y ajustes se quedan.
+Copilot and OpenCode's free ones	Copilot y los gratuitos de OpenCode
+Ollama, vLLM, LM Studio, any OpenAI or Anthropic API	Ollama, vLLM, LM Studio, cualquier API de OpenAI o Anthropic
+Pollinations works again with a key	Pollinations vuelve a funcionar con una clave
+Archived	Archivados
+Search chats, projects and memory	Buscar en chats, proyectos y memoria
+Sunday	domingo
+Monday	lunes
+Tuesday	martes
+Wednesday	miércoles
+Thursday	jueves
+Friday	viernes
+Saturday	sábado
+Past week	Última semana
+Past month	Último mes
+Past year	Último año
+No chats in this time yet. Come back after a few.	Todavía no hay chats en este periodo. Vuelve después de algunos.
+Your time with cl0udly	Tu tiempo con cl0udly
+Most active day	Día más activo
+Peak hour	Hora pico
+Days with cl0udly	Días con cl0udly
+Longest streak	Racha más larga
+Chats per day	Chats por día
+What about	De qué trata
+Folders	Carpetas
+cl0udly can put this into words: it starts a chat with these numbers and your chat names.	cl0udly puede ponerlo en palabras: inicia un chat con estos números y los nombres de tus chats.
+Write my summary	Escribir mi resumen
+Couldn't start the chat	No se pudo iniciar el chat
+Tasks	Tareas
+Research	Investigación
+Talk	Conversación
+Nothing changed yet.	Todavía no cambió nada.
+AMOLED black	Negro AMOLED
+Pure black in the dark theme	Negro puro en el tema oscuro
+Accent color	Color de acento
+Look and feel	Aspecto
+Fonts, spacing, chat background, quick replies	Fuentes, espaciado, fondo del chat, respuestas rápidas
+Tabs, chat groups, the + menu, files under replies	Pestañas, grupos de chats, el menú +, archivos bajo las respuestas
+Reply font	Fuente de las respuestas
+The look's own	La propia del aspecto
+Sans	Sin serifa
+Serif	Con serifa
+Line spacing	Interlineado
+Tight	Junto
+Loose	Amplio
+Space between messages	Espacio entre mensajes
+Roomy	Holgado
+How much it's covered	Cuánto se cubre
+Telegram, Discord and other bots	Telegram, Discord y otros bots
+Beta · in the model menu	Beta · en el menú de modelos
+Beta · off	Beta · apagada
+Chat background	Fondo del chat
+Pick a picture	Elegir una imagen
+Change the picture	Cambiar la imagen
+Shown behind the chat, covered so text stays readable	Se muestra detrás del chat, atenuada para que el texto se lea bien
+Remove the picture	Quitar la imagen
+Quick replies	Respuestas rápidas
+Above the input	Sobre el campo de texto
+One tap sends a phrase you use often	Un toque envía una frase que usas seguido
+One per line	Una por línea
+Share the look	Compartir el aspecto
+Copy theme	Copiar tema
+Interface, colors, fonts and spacing as text to send	Interfaz, colores, fuentes y espaciado como texto para enviar
+Paste theme	Pegar tema
+Apply a theme someone sent you	Aplica un tema que alguien te envió
+Theme applied	Tema aplicado
+The clipboard has no cl0udly theme	El portapapeles no tiene un tema de cl0udly
+Last 14 days, estimated	Últimos 14 días, estimado
+Models, last 30 days, estimated	Modelos, últimos 30 días, estimado
+Limits estimated on this device. 	Límites estimados en este dispositivo. 
+With an OpenCode Go key, the three limits are read from opencode.ai: the same percents and reset times as opencode.ai/console, 	Con una clave de OpenCode Go, los tres límites se leen de opencode.ai: los mismos porcentajes y horas de reinicio que en opencode.ai/console, 
+including usage from other devices. Without a key the app adds up the list price of every reply that passed through this server 	incluido el uso desde otros dispositivos. Sin clave, la app suma el precio de lista de cada respuesta que pasó por este servidor 
+usage elsewhere is not seen then. Per-model and per-day costs are always that estimate.	el uso en otros lugares no se ve entonces. Los costos por modelo y por día siempre son esa estimación.
+The new Claude app, one to one	La nueva app de Claude, idéntica
+Amber	Ámbar

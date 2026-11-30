@@ -64,6 +64,8 @@ fun ProvidersScreen(nav: Nav) {
     var query by remember { mutableStateOf("") }
     var connect by remember { mutableStateOf<AllProvider?>(null) }
     var disconnect by remember { mutableStateOf<String?>(null) }
+    // "custom" for your own server, "pollinations" for its key
+    var custom by remember { mutableStateOf<String?>(null) }
 
     suspend fun load() { all = runCatching { Graph.api.allProviders().all }.getOrDefault(emptyList()); loading = false }
     LaunchedEffect(Unit) { load() }
@@ -78,7 +80,9 @@ fun ProvidersScreen(nav: Nav) {
             item {
                 Box(Modifier.padding(top = 4.dp)) {
                     SettingsGroup {
-                        SettingsRow("Free models", subtitle = "Copilot, or no account at all", icon = Ic.Sparkle, chevron = true, onClick = { nav.push(app.ocmobile.ui.Route.Login) })
+                        SettingsRow("Free models", subtitle = "Copilot and OpenCode's free ones", icon = Ic.Sparkle, chevron = true, onClick = { nav.push(app.ocmobile.ui.Route.Login) })
+                        SettingsRow("Your own server", subtitle = "Ollama, vLLM, LM Studio, any OpenAI or Anthropic API", icon = Ic.Server, chevron = true, onClick = { custom = "custom" })
+                        SettingsRow("Pollinations key", subtitle = "Pollinations works again with a key", icon = Ic.Key, chevron = true, onClick = { custom = "pollinations" })
                     }
                 }
             }
@@ -111,6 +115,7 @@ fun ProvidersScreen(nav: Nav) {
         }
     }
 
+    custom?.let { k -> CustomProviderSheet(k == "pollinations") { custom = null; scope.launch { load() } } }
     connect?.let { p ->
         ConnectSheet(p, onDone = { connect = null; scope.launch { load() } })
     }
@@ -120,6 +125,7 @@ fun ProvidersScreen(nav: Nav) {
             disconnect = null
             scope.launch {
                 if (id == app.ocmobile.data.FreeModels.COPILOT_ID || id == app.ocmobile.data.FreeModels.POLLINATIONS_ID) app.ocmobile.data.FreeModels.disable(id)
+                else if (app.ocmobile.data.CustomProviders.isCustom(id, runCatching { Graph.api.config() }.getOrNull())) app.ocmobile.data.CustomProviders.remove(id)
                 else runCatching { Graph.api.removeAuth(id); Graph.api.disposeAll() }
                 Graph.catalog.refresh(); load()
             }

@@ -143,11 +143,12 @@ fun MemoryScreen(nav: Nav) {
                     Txt("${shelves.size} ${if (shelves.size == 1) "shelf" else "shelves"}", Modifier.padding(bottom = 6.dp), size = 15.sp, color = c.textDim)
                 }
                 Spacer(Modifier.height(12.dp))
-                UsageBar((bytes / 24_000f).coerceIn(0f, 1f))
+                UsageBar((bytes / Memory.MAP_LIMIT.toFloat()).coerceIn(0f, 1f))
                 Spacer(Modifier.height(8.dp))
                 Txt(
-                    if (enabled) "${kb(bytes)} · loaded into every chat, so OpenCode answers without opening files"
-                    else "Memory is off — OpenCode neither reads nor saves it",
+                    if (!enabled) "Memory is off — OpenCode neither reads nor saves it"
+                    else if (bytes > Memory.MAP_LIMIT) "${kb(bytes)}, too much for every chat: chats get a map of it, and OpenCode opens the shelves it needs"
+                    else "${kb(bytes)}, loaded into every chat, so OpenCode answers without opening files",
                     size = 13.sp, color = c.textDim, lineHeight = 18.sp,
                 )
             }

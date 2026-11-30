@@ -53,15 +53,67 @@ class Prefs(ctx: Context) {
     var drawerSearch by bool("drawer_search", true)
     var drawerHeader by bool("drawer_header", true)
 
+    // Layout (Settings → Layout): each piece taken from the new Claude app can be turned off or changed
+    var tabBar by bool("tab_bar", true)                   // tabs at the bottom of the main screens
+    var tabs by str("tabs", "chats,projects,code,files")  // which tabs, in order
+    var tabsInChat by bool("tabs_in_chat", false)         // false: a chat takes the whole screen
+    var listGroup by str("list_group", "")                // day | status | folder | none; "" follows drawerByDay
+    var plusStyle by str("plus_style", "popover")         // popover | sheet
+    var replyFiles by bool("reply_files", true)           // "Files · 3" under a reply that changed files
+    var composerChips by bool("composer_chips", true)     // folder · branch above the input in a code chat
+    var micHold by bool("mic_hold", true)                 // hold the mic to dictate, let go to insert
+    var searchProjects by bool("search_projects", true)   // search finds projects too
+    var diffSigns by bool("diff_signs", true)             // + and − at the start of diff lines
+    var codeSize by str("code_size", "12")                // text size in code and diffs
+    var reflectPeriod by str("reflect_period", "month")   // week | month | year
+    var reflectOffered by bool("reflect_offered", false)
+    fun group() = listGroup.ifBlank { if (drawerByDay) "day" else "none" }
+
     // Appearance
     var recentModels by str("recent_models", "")      // provider/model, comma-separated, most recent first
     var edition by str("edition", "cloud")           // claude | terminal | desktop
     var colorMode by str("color_mode", "system")      // system | light | dark
+    /** Dark theme on pure black, for OLED screens. */
+    var amoled by bool("amoled", false)
+    /** "" keeps the look's own accent, else #RRGGBB. */
+    var accentColor by str("accent_color", "")
+    /** Replies: "" the look's font, or sans | serif | mono. */
+    var replyFont by str("reply_font", "")
+    /** Line spacing of replies: "" normal, tight or loose. */
+    var lineSpacing by str("line_spacing", "")
+    /** Space between messages: "" normal, compact or roomy. */
+    var chatDensity by str("chat_density", "")
+    /** A picture behind the chat (a copy in the app's files), and how much the background color covers it, 0–90. */
+    var chatBackground by str("chat_background", "")
+    var chatBgDim by str("chat_bg_dim", "70")
+    /** Quick replies above the input, one per line. */
+    var quickPhrases by str("quick_phrases", "Continue\nExplain simpler\nFix it")
+    var quickOn by bool("quick_on", false)
     var fontStyle by str("font_style", "default")     // default | system
     var textSize by str("text_size", "medium")        // small | medium | large
     var codeFont by str("code_font", "mono")          // mono | system
     var wrapLines by bool("wrap_lines", false)
     var haptics by bool("haptics", true)
+
+    // Mega search (beta), see MegaSearch
+    var megaEnabled by bool("mega_enabled", false)     // shows it in the model menu
+    var megaArmed by bool("mega_armed", false)         // picked in the menu: the next message starts one
+    var megaModel by str("mega_model", "")             // provider/model; "" = the chat's model
+    var megaTime by str("mega_time", "30")             // minutes, 0 = no limit
+    var megaSites by str("mega_sites", "40")
+    var megaTokens by str("mega_tokens", "400")        // thousands, 0 = no limit
+    var megaParallel by str("mega_parallel", "3")
+    var megaActions by str("mega_actions", "read")     // read | download | code
+    var megaAskLinks by bool("mega_ask_links", true)
+    var megaBlock by str("mega_block", "pinterest.com\nquora.com")
+    var megaPrefer by str("mega_prefer", "")
+    var megaReport by str("mega_report", "detailed")   // short | detailed | table
+    var megaSaveFile by bool("mega_save_file", false)
+    var megaSaveMemory by bool("mega_save_memory", false)
+    var megaAnim by str("mega_anim", "full")           // full | reduced | off
+    var megaNotify by bool("mega_notify", true)
+    var megaConsent by bool("mega_consent", false)     // the risk notice was accepted
+    var megaIds by str("mega_ids", "")                 // chats that ran one: id@start,…
     var sounds by bool("sounds", true)
     var limitWarned by str("limit_warned", "")       // the window already warned about, "5-hour@<reset>"
     var language by str("language", "es")         // system | en | ru: the app's own words
@@ -176,6 +228,8 @@ class Prefs(ctx: Context) {
     /** OpenCode updates: when GitHub was last asked, the version kept to go back to, a version that failed its test, why, and a note for the user. */
     var ocChecked by lng("oc_checked", 0L)
     var ocPrevVersion by str("oc_prev_version", "")
+    /** When the current OpenCode took over; the previous one is deleted a few days after. */
+    var ocSwitched by lng("oc_switched", 0L)
     var ocSkip by str("oc_skip", "")
     var ocUpdateError by str("oc_update_error", "")
     var ocNotice by str("oc_notice", "")
@@ -185,6 +239,8 @@ class Prefs(ctx: Context) {
     var modelId by str("model_id", "")
     var variant by str("model_variant", "")
     var agent by str("agent", "build")
+    /** Saved setups (Profiles): name, provider, model, variant, agent, permission mode; tab-separated, one per line. */
+    var profiles by str("profiles", "")
     var permissionMode by str("permission_mode", "auto")  // ask | edits | auto
     var currentDir by str("current_dir", "/root/work")
     var pinned by str("pinned", "")
@@ -227,6 +283,12 @@ class Prefs(ctx: Context) {
     fun draft(sessionId: String): String = sp.getString("draft_$sessionId", null).orEmpty()
     fun setDraft(sessionId: String, text: String) {
         sp.edit().apply { if (text.isBlank()) remove("draft_$sessionId") else putString("draft_$sessionId", text) }.apply()
+    }
+
+    /** Chapters pinned in a chat, "messageId<tab>title" per line. */
+    fun chapters(sessionId: String): String = sp.getString("chapters_$sessionId", null).orEmpty()
+    fun setChapters(sessionId: String, text: String) {
+        sp.edit().apply { if (text.isBlank()) remove("chapters_$sessionId") else putString("chapters_$sessionId", text) }.apply()
     }
 
     fun setDir(deviceId: String, dir: String) { sp.edit().putString("dir_$deviceId", dir).apply() }

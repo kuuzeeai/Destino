@@ -160,7 +160,8 @@ The user talks to you from a phone app. It cannot see your terminal or your disk
         val size = shelves().sumOf { it.length() }
         return prompt() + "\n\n" + if (size > MAP_LIMIT) MemoryIO.map(dir(), MEMORY_DIR) else snapshot()
     }
-    private const val MAP_LIMIT = 12_000
+    /** Above this, chats get the map of memory instead of all of it. */
+    const val MAP_LIMIT = 12_000
 
     /** A zip or .md files from the user (a memory export from Claude, say) onto the shelves. */
     fun importUris(ctx: android.content.Context, uris: List<android.net.Uri>): Int {

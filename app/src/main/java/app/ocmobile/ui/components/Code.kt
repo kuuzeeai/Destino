@@ -77,11 +77,11 @@ fun CodeBlock(code: String, lang: String = "", modifier: Modifier = Modifier, fi
         Row(Modifier.padding(top = 10.dp, bottom = if (all) 12.dp else 4.dp)) {
             // numbers stay put while the code scrolls sideways
             if (lines.size > 1) Text(
-                (1..shown.lines().size).joinToString("\n"), color = c.textDim.copy(alpha = 0.45f), fontFamily = Oc.mono, fontSize = 12.sp, lineHeight = 19.sp,
+                (1..shown.lines().size).joinToString("\n"), color = c.textDim.copy(alpha = 0.45f), fontFamily = Oc.mono, fontSize = codeSp(12), lineHeight = codeLh(),
                 textAlign = TextAlign.End, softWrap = false, modifier = Modifier.padding(start = 10.dp, end = 10.dp),
             )
             val body = @Composable {
-                Text(styled, color = c.text, fontFamily = Oc.mono, fontSize = 13.sp, lineHeight = 19.sp, softWrap = wrap,
+                Text(styled, color = c.text, fontFamily = Oc.mono, fontSize = codeSp(13), lineHeight = codeLh(), softWrap = wrap,
                     modifier = Modifier.padding(start = if (lines.size > 1) 0.dp else 14.dp, end = 14.dp))
             }
             if (wrap) Box(Modifier.weight(1f)) { body() } else Box(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { body() }
@@ -271,7 +271,7 @@ fun DiffView(diff: String, file: String? = null) {
             Column(Modifier.padding(vertical = 6.dp)) {
                 shown.forEach { r ->
                     if (r.kind == '@') {
-                        Text("⋯", color = c.textDim.copy(alpha = 0.6f), fontFamily = Oc.mono, fontSize = 12.sp, lineHeight = 19.sp, modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp))
+                        Text("⋯", color = c.textDim.copy(alpha = 0.6f), fontFamily = Oc.mono, fontSize = codeSp(12), lineHeight = codeLh(), modifier = Modifier.padding(start = 14.dp, top = 2.dp, bottom = 2.dp))
                         return@forEach
                     }
                     val (bg, mark) = when (r.kind) {
@@ -280,10 +280,10 @@ fun DiffView(diff: String, file: String? = null) {
                         else -> Color.Transparent to c.textDim
                     }
                     Row(Modifier.background(bg)) {
-                        Text(r.num?.toString().orEmpty(), color = c.textDim.copy(alpha = 0.45f), fontFamily = Oc.mono, fontSize = 12.sp, lineHeight = 19.sp,
+                        Text(r.num?.toString().orEmpty(), color = c.textDim.copy(alpha = 0.45f), fontFamily = Oc.mono, fontSize = codeSp(12), lineHeight = codeLh(),
                             textAlign = TextAlign.End, softWrap = false, modifier = Modifier.width(36.dp).padding(end = 6.dp))
-                        Text(if (r.kind == ' ') " " else r.kind.toString().replace('-', '−'), color = mark, fontFamily = Oc.mono, fontSize = 12.sp, lineHeight = 19.sp, softWrap = false, modifier = Modifier.width(14.dp))
-                        Text(remember(r.text, lang, c) { highlight(r.text, lang.ifBlank { "code" }, c) }, color = c.text, fontFamily = Oc.mono, fontSize = 12.sp, lineHeight = 19.sp, softWrap = false, modifier = Modifier.padding(end = 14.dp))
+                        if (app.ocmobile.Graph.prefs.diffSigns) Text(if (r.kind == ' ') " " else r.kind.toString().replace('-', '−'), color = mark, fontFamily = Oc.mono, fontSize = codeSp(12), lineHeight = codeLh(), softWrap = false, modifier = Modifier.width(14.dp))
+                        Text(remember(r.text, lang, c) { highlight(r.text, lang.ifBlank { "code" }, c) }, color = c.text, fontFamily = Oc.mono, fontSize = codeSp(12), lineHeight = codeLh(), softWrap = false, modifier = Modifier.padding(end = 14.dp))
                     }
                 }
             }
@@ -323,3 +323,7 @@ private fun parseDiff(diff: String): List<DiffRow> {
     }
     return out
 }
+
+/** Code and diff text follows Settings → Layout → Code text size: [base] is its size at "Normal". */
+private fun codeSp(base: Int) = (base + ((app.ocmobile.Graph.prefs.codeSize.toIntOrNull() ?: 12) - 12)).sp
+private fun codeLh() = ((app.ocmobile.Graph.prefs.codeSize.toIntOrNull() ?: 12) * 19 / 12).sp

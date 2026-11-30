@@ -9,7 +9,8 @@ import java.io.File
  * (it's counted on Zen's side, doesn't always reset and doesn't depend on the client):
  *  - GitHub Copilot: the sign-in is there, but OpenCode server 1.19.4 hides Copilot models unless the API marks them
  *    "model_picker_enabled", so the models that really answer on the free plan are added as our own provider;
- *  - Pollinations: an anonymous OpenAI-compatible gateway, no account needed (messages go to pollinations.ai).
+ *  - Pollinations used to be the no-account route, but since November 2026 it refuses any prompt over 16,000
+ *    characters without a key, and OpenCode's own prompt with its tools is longer: it is switched off (retirePollinations).
  * Everything is written to the global opencode.jsonc inside the environment.
  */
 object FreeModels {
@@ -77,16 +78,19 @@ object FreeModels {
         return true
     }
 
-    suspend fun enablePollinations() {
-        apply(
-            POLLINATIONS_ID,
-            JSONObject()
-                .put("name", "Pollinations (no account)")
-                .put("npm", "@ai-sdk/openai-compatible")
-                .put("options", JSONObject().put("baseURL", base(POLLINATIONS_ID)).put("apiKey", "anonymous"))
-                .put("models", JSONObject().put(POLLINATIONS_DEFAULT, model("GPT-OSS 20B", 131072, 8192, true, true, false))),
-        )
-        finish(POLLINATIONS_ID, POLLINATIONS_DEFAULT)
+    /**
+     * Installs that fell back to Pollinations got "Prompt too long for the free Classic API" on every message,
+     * even "hi": switch it off and move the chat to another free model (or leave the choice to the model menu).
+     */
+    suspend fun retirePollinations() {
+        if (!isEnabled(POLLINATIONS_ID) || POLLINATIONS_ID in disabledList()) return
+        disable(POLLINATIONS_ID)
+        val p = Graph.prefs
+        if (p.providerId != POLLINATIONS_ID) return
+        val next = Limits.nextFree()
+        if (next != null) { p.providerId = next.first; p.modelId = next.second; p.variant = "" }
+        else { p.providerId = ""; p.modelId = "" }
+        Graph.chats.toasts.tryEmit("Pollinations no longer works without a key. " + (next?.let { "Switched to ${it.third}." } ?: "Pick another model."))
     }
 
     /** On this phone the provider goes through ToolCallFix; a computer can't reach the phone's localhost. */

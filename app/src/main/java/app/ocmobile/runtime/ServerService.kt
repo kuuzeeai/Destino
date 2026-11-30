@@ -29,7 +29,7 @@ class ServerService : Service() {
         private const val ID = 1
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main + kotlinx.coroutines.CoroutineExceptionHandler { _, e -> android.util.Log.e("cl0udly", "server service job failed", e) })
     private var job: Job? = null
     private var wake: PowerManager.WakeLock? = null
 

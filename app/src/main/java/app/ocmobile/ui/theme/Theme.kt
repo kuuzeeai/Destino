@@ -155,8 +155,17 @@ object Oc {
             "messenger" -> FontFamily.Default
             else -> if (Graph.prefs.fontStyle == "default" || Graph.prefs.edition != "claude") InterFamily else FontFamily.Default
         }
-    /** Reply font: serif in Claude and Notebook. */
+    /** Reply font: the one picked in settings, else serif in Claude and Notebook. */
     val reply: FontFamily
+        @Composable @ReadOnlyComposable get() = when (Graph.prefs.replyFont) {
+            "sans" -> InterFamily
+            "serif" -> SerifFamily
+            "mono" -> JetBrainsMono
+            else -> lookReply
+        }
+    /** Line spacing of replies from settings, as a factor. */
+    val lineK: Float get() = when (Graph.prefs.lineSpacing) { "tight" -> 0.88f; "loose" -> 1.18f; else -> 1f }
+    private val lookReply: FontFamily
         @Composable @ReadOnlyComposable get() = when (Graph.prefs.edition) {
             "claude" -> if (Graph.prefs.fontStyle == "default") SerifFamily else FontFamily.Default
             "notebook" -> SerifFamily
@@ -185,12 +194,38 @@ object Oc {
         }
 }
 
+
+/** The accents offered in settings: (#RRGGBB, name); "" is the look's own. */
+val ACCENTS = listOf("" to "Default", "#4A7DFB" to "Blue", "#8B7CF6" to "Violet", "#3FB98B" to "Green", "#E0A33A" to "Amber", "#E46AA0" to "Pink", "#D97757" to "Coral")
+
+private fun parseHex(s: String): Color? = s.removePrefix("#").toLongOrNull(16)?.takeIf { s.length == 7 }?.let { Color(0xFF000000 or it) }
+
+/** AMOLED (dark only) and the chosen accent laid over the look's palette. */
+fun OcColors.tuned(amoled: Boolean, accentHex: String): OcColors {
+    val black = amoled && isDark
+    val a = parseHex(accentHex)?.let { if (isDark) it else androidx.compose.ui.graphics.lerp(it, Color.Black, 0.18f) }
+    return OcColors(
+        isDark = isDark,
+        bg = if (black) Color.Black else bg,
+        surface = if (black) Color(0xFF0E0E10) else surface,
+        surfaceHigh = if (black) Color(0xFF18181B) else surfaceHigh,
+        text = text, textDim = textDim,
+        border = if (black) Color(0xFF26262A) else border,
+        accent = a ?: accent, link = a ?: link, toggleOn = a ?: toggleOn,
+        progressTrack = progressTrack, progressFill = a ?: progressFill,
+        danger = danger, ok = ok, warn = warn,
+        userBubble = if (black) Color(0xFF16161A) else userBubble,
+        codeBg = if (black) Color(0xFF0A0A0C) else codeBg,
+        scrim = scrim,
+    )
+}
+
 @Composable
 fun OcTheme(content: @Composable () -> Unit) {
     val mode = Graph.prefs.colorMode
     val dark = when (mode) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
     val look = Looks.of(Graph.prefs.edition)
-    val colors = if (dark) look.dark else look.light
+    val colors = (if (dark) look.dark else look.light).tuned(Graph.prefs.amoled, Graph.prefs.accentColor)
     // Claude's fonts are noticeably smaller than my originals: a base factor of 0.88 taken from phone screenshots.
     val scale = when (Graph.prefs.textSize) { "small" -> 0.8f; "large" -> 1f; else -> 0.88f }
     val ui = (Graph.prefs.uiScale.toFloatOrNull() ?: 100f) / 100f

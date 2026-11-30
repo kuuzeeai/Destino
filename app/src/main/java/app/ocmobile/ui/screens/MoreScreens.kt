@@ -149,6 +149,11 @@ fun ServerScreen(nav: Nav) {
     var showLog by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf<List<String>?>(null) }
     var reset by remember { mutableStateOf(false) }
+    var space by remember { mutableStateOf<app.ocmobile.runtime.StorageUse?>(null) }
+    var cleaning by remember { mutableStateOf(false) }
+    var spaceInfo by remember { mutableStateOf(false) }
+    fun measure() = scope.launch { space = kotlinx.coroutines.withContext(Dispatchers.IO) { app.ocmobile.runtime.Storage.measure(Graph.runtime.paths) } }
+    LaunchedEffect(Unit) { measure() }
 
     Column(Modifier.fillMaxSize().screenBackdrop("MoreScreens2")) {
         TopBar("Local server", left = { IconBtn(Ic.Back, { nav.pop() }) })
@@ -189,13 +194,17 @@ fun ServerScreen(nav: Nav) {
                 up.previous?.let { v ->
                     SettingsRow("Go back to the previous version", subtitle = "OpenCode $v is kept", icon = Ic.Undo, onClick = { scope.launch { up.rollback() } })
                 }
-                SettingsRow("Install dev tools", subtitle = "git, ripgrep, curl, python3, build-essential", icon = Ic.Terminal, onClick = {
+                SettingsRow("Space used", subtitle = space?.let { "${mbs(it.total)}" + if (it.freeable > 20_000_000) ", ${mbs(it.freeable)} can be freed" else "" } ?: "Counting…", icon = Ic.Server, onClick = { spaceInfo = true })
+                fun install(compilers: Boolean) {
                     val lines = mutableStateListOf<String>(); tools = lines
                     scope.launch {
-                        val code = Graph.runtime.installDevTools { l -> scope.launch(Dispatchers.Main) { lines.add(l) } }
+                        val code = Graph.runtime.installDevTools(compilers) { l -> scope.launch(Dispatchers.Main) { lines.add(l) } }
                         lines.add(if (code == 0) "✓ Done" else "✗ Failed (exit $code)")
+                        measure()
                     }
-                })
+                }
+                SettingsRow("Install dev tools", subtitle = "git, ripgrep, curl, python3, about 120 MB", icon = Ic.Terminal, onClick = { install(false) })
+                SettingsRow("Install compilers", subtitle = "gcc, g++, make for building code, about 250 MB", icon = Ic.Terminal, onClick = { install(true) })
                 SettingsRow("Don't kill the server in background", subtitle = "Exempt the app from battery optimization", icon = Ic.Zap, onClick = {
                     ctx.startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 })
@@ -212,6 +221,32 @@ fun ServerScreen(nav: Nav) {
 
     if (showLog) LogSheet(log) { showLog = false }
     tools?.let { lines -> LogSheet(lines, "Installing tools") { tools = null } }
+    if (spaceInfo) space?.let { u ->
+        OcDialog("Space used", { spaceInfo = false }, if (cleaning) "Freeing…" else "Free ${mbs(u.freeable)}", if (u.freeable <= 0 || cleaning) null else ({
+            cleaning = true
+            scope.launch {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { app.ocmobile.runtime.Storage.clean(Graph.runtime.paths) }
+                prefs.ocPrevVersion = ""
+                measure().join(); cleaning = false; spaceInfo = false
+            }
+        }), dismissText = "Close") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "OpenCode" to u.opencode, "Previous OpenCode" to u.previous, "Package cache" to u.aptCache,
+                    "Your chats and projects" to u.home, "Ubuntu and installed tools" to u.system,
+                ).filter { it.second > 0 }.forEach { (name, n) ->
+                    Row(Modifier.fillMaxWidth()) {
+                        Txt(name, size = 15.sp, modifier = Modifier.weight(1f))
+                        Txt(mbs(n), size = 15.sp, color = Oc.c.textDim)
+                    }
+                }
+                Txt(
+                    "Freeing deletes the previous OpenCode (it also goes by itself three days after an update) and downloaded packages. Chats, projects and settings stay.",
+                    size = 14.sp, color = Oc.c.textDim, lineHeight = 20.sp, modifier = Modifier.padding(top = 6.dp),
+                )
+            }
+        }
+    }
     if (reset) OcDialog("Reset environment?", { reset = false }, "Reset", {
         reset = false; Graph.runtime.resetRuntime()
     }, danger = true) { Txt("Ubuntu, OpenCode and all projects under /root will be deleted. Sessions history is lost too.", size = 16.sp, color = Oc.c.textDim) }
@@ -356,3 +391,6 @@ fun AboutScreen(nav: Nav) {
         }
     }
 }
+
+/** "310 MB", "1.2 GB". */
+private fun mbs(n: Long) = if (n >= 1_000_000_000) String.format(java.util.Locale.getDefault(), "%.1f GB", n / 1e9) else "${n / 1_000_000} MB"
