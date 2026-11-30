@@ -159,6 +159,8 @@ class Prefs(ctx: Context) {
     var ttsVoice by str("tts_voice", "")
     /** Fish Audio para leer en voz alta: clave de API, ID de la voz y modelo (vacío = el de por defecto). */
     var fishKey by str("fish_key", "")
+    /** Clave de Groq para transcribir las llamadas. */
+    var groqKey by str("groq_key", "")
     var fishVoice by str("fish_voice", "")
     var fishModel by str("fish_model", "")
     /** Dónde usa Fish Audio: lecturas de respuestas y llamadas (modo de voz). */

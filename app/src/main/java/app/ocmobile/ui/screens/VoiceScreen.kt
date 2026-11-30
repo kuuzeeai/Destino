@@ -38,6 +38,10 @@ fun VoiceScreen(nav: Nav) {
                 SettingsRow("Speech language", subtitle = Speech.label(), icon = Ic.Waveform, onClick = { dialog = "lang" })
                 SettingsRow("Reading voice", subtitle = if (prefs.ttsVoice.isBlank()) "The most natural one" else "Picked by you", icon = Ic.Volume, onClick = { dialog = "ttsVoice" })
             }
+            SectionLabel("Groq")
+            SettingsGroup {
+                SettingsRow("Clave de Groq", subtitle = if (prefs.groqKey.isNotBlank()) "Lista" else "Sin configurar", icon = Ic.Key, onClick = { dialog = "groq" })
+            }
             SectionLabel("Fish Audio")
             SettingsGroup {
                 SettingsRow("Clave y voz", subtitle = if (FishTts.enabled) "Lista" else "Sin configurar", icon = Ic.Key, onClick = { dialog = "fish" })
@@ -50,5 +54,6 @@ fun VoiceScreen(nav: Nav) {
         "lang" -> ChoiceDialog("Speech language", Speech.languages.map { Triple(it.first, it.second, null) }, prefs.speechLang, { prefs.speechLang = it }) { dialog = null }
         "ttsVoice" -> VoicePickerDialog { dialog = null }
         "fish" -> FishDialog { dialog = null }
+        "groq" -> GroqDialog { dialog = null }
     }
 }

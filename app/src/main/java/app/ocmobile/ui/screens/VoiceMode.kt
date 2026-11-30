@@ -2,12 +2,7 @@ package app.ocmobile.ui.screens
 
 import app.ocmobile.ui.theme.screenBackdrop
 import android.Manifest
-import android.content.Intent
 import android.content.pm.PackageManager
-import android.os.Bundle
-import android.speech.RecognitionListener
-import android.speech.RecognizerIntent
-import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -79,7 +74,7 @@ import kotlin.math.sin
 private enum class Talk { Idle, Listening, Thinking, Speaking }
 
 /**
- * Voice mode, like in Claude: a conversation screen. Listen (SpeechRecognizer), send to the chat,
+ * Voice mode, like in Claude: a conversation screen. Listen (AudioRecord + Groq), send to the chat,
  * wait for the agent's reply and read it aloud (TextToSpeech), then listen again.
  * [sessionId] = null: a new chat is created with the first phrase; [onClose] gets the chat id if one appeared.
  */
@@ -97,7 +92,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
     val perm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it; if (!it) caption = "Microphone access is needed to talk" }
 
-    val recognizer = remember { if (SpeechRecognizer.isRecognitionAvailable(ctx)) SpeechRecognizer.createSpeechRecognizer(ctx) else null }
+    val listener = remember { app.ocmobile.data.GroqListener() }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
     var listenNext by remember { mutableStateOf<() -> Unit>({}) }
     // in the cloud look the conversation is with the mascot: it sits in the ring and speaks a little higher
@@ -148,33 +143,17 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
     }
 
     fun listen() {
-        val r = recognizer ?: run { caption = "Speech recognition is not available on this device"; return }
         if (!granted) { perm.launch(Manifest.permission.RECORD_AUDIO); return }
         if (muted) { talk = Talk.Idle; return }
+        if (Graph.prefs.groqKey.isBlank()) { talk = Talk.Idle; caption = "Falta la clave de Groq en Voice"; return }
         talk = Talk.Listening; caption = ""
-        r.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {}
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) { level = ((rmsdB + 2f) / 12f).coerceIn(0f, 1f) }
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { level = 0f }
-            override fun onError(error: Int) {
-                level = 0f
-                // silence or not understood: just keep listening
-                if (talk == Talk.Listening && (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT)) scope.launch { delay(250); listen() }
-                else if (talk == Talk.Listening) talk = Talk.Idle
-            }
-            override fun onResults(results: Bundle?) {
-                level = 0f
-                val t = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (t.isBlank()) scope.launch { delay(200); listen() } else ask(t)
-            }
-            override fun onPartialResults(partial: Bundle?) {
-                partial?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { if (it.isNotBlank()) caption = it }
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        r.startListening(app.ocmobile.data.Speech.recognizerIntent())
+        listener.start(
+            scope,
+            onLevel = { level = it },
+            onTranscribing = { talk = Talk.Thinking },
+            onText = { t -> if (t.isBlank()) { talk = Talk.Idle; scope.launch { delay(250); listen() } } else ask(t) },
+            onError = { msg -> talk = Talk.Idle; caption = msg },
+        )
     }
     listenNext = { listen() }
 
@@ -187,13 +166,13 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
             })
         }
         onDispose {
-            recognizer?.destroy()
+            listener.cancel()
             tts?.stop(); tts?.shutdown(); app.ocmobile.data.FishTts.stop()
         }
     }
     LaunchedEffect(granted) { if (granted) listen() else perm.launch(Manifest.permission.RECORD_AUDIO) }
 
-    fun close() { recognizer?.cancel(); tts?.stop(); app.ocmobile.data.FishTts.stop(); onClose(session) }
+    fun close() { listener.cancel(); tts?.stop(); app.ocmobile.data.FishTts.stop(); onClose(session) }
 
     Dialog(onDismissRequest = { close() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().screenBackdrop("VoiceMode1")) {
@@ -204,7 +183,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
                         when (talk) {
                             Talk.Speaking -> { tts?.stop(); app.ocmobile.data.FishTts.stop(); talk = Talk.Idle; listen() } // interrupt, like in Claude
                             Talk.Idle -> listen()
-                            Talk.Listening -> recognizer?.stopListening()
+                            Talk.Listening -> listener.finish()
                             Talk.Thinking -> {}
                         }
                     })
@@ -238,7 +217,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
                     Box(
                         Modifier.size(64.dp).clip(CircleShape).background(if (muted) c.danger.copy(alpha = .18f) else c.surfaceHigh).tap {
                             muted = !muted
-                            if (muted) { recognizer?.cancel(); if (talk == Talk.Listening) talk = Talk.Idle } else if (talk == Talk.Idle) listen()
+                            if (muted) { if (talk == Talk.Listening) { listener.cancel(); level = 0f; talk = Talk.Idle } } else if (talk == Talk.Idle) listen()
                         },
                         contentAlignment = Alignment.Center,
                     ) { Ico(if (muted) Ic.MicOff else Ic.Mic, tint = if (muted) c.danger else c.text, size = 26.dp) }
