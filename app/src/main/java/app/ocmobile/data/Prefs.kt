@@ -162,6 +162,9 @@ class Prefs(ctx: Context) {
     /** Clave de Groq para transcribir las llamadas. */
     var groqKey by str("groq_key", "")
     var wakeWord by bool("wake_word", false)
+    /** Los dos nombres a los que responde ("Oye …"). */
+    var wakeName1 by str("wake_name1", "destino")
+    var wakeName2 by str("wake_name2", "")
     var wakeReady by bool("wake_ready", false)
     var fishVoice by str("fish_voice", "")
     var fishModel by str("fish_model", "")

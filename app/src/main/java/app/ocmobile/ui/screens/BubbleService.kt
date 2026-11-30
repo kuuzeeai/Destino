@@ -110,6 +110,13 @@ class BubbleService : Service() {
         }
     }
 
+    /** Vuelve a esperar la frase con los nombres nuevos. */
+    fun rearm() {
+        val old = wake ?: return
+        if (ring != null) return
+        wake = scope.launch { old.cancelAndJoin(); waitWake() }
+    }
+
     private fun show(id: String?) {
         val old = wake
         wake = null

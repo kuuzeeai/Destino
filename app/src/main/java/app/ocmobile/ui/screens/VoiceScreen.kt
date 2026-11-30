@@ -41,7 +41,8 @@ fun VoiceScreen(nav: Nav) {
             }
             SectionLabel("Activación")
             SettingsGroup {
-                SettingsRow("Oye Destino", subtitle = "La primera vez descarga unos 40 MB", icon = Ic.Waveform, trailing = {
+                SettingsRow("Nombres", subtitle = app.ocmobile.data.Wake.phrases().joinToString(" · "), icon = Ic.Key, onClick = { dialog = "names" })
+                SettingsRow("Activar por voz", subtitle = "La primera vez descarga unos 40 MB", icon = Ic.Waveform, trailing = {
                     OcSwitch(prefs.wakeWord) { on ->
                         val mic = ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
                         if (!on) {
@@ -76,5 +77,6 @@ fun VoiceScreen(nav: Nav) {
         "ttsVoice" -> VoicePickerDialog { dialog = null }
         "fish" -> FishDialog { dialog = null }
         "groq" -> GroqDialog { dialog = null }
+        "names" -> WakeNamesDialog { dialog = null }
     }
 }

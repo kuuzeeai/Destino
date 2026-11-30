@@ -22,6 +22,12 @@ object Wake {
     private const val NAME = "vosk-model-small-es-0.42"
     private var model: Model? = null
 
+    fun phrases(): List<String> = listOf(Graph.prefs.wakeName1, Graph.prefs.wakeName2)
+        .map { it.lowercase().replace(Regex("[^a-záéíóúüñ ]"), "").trim() }
+        .filter { it.isNotEmpty() }
+        .ifEmpty { listOf("destino") }
+        .map { "oye $it" }
+
     private fun load(): Model {
         model?.let { return it }
         val root = Graph.app.filesDir
@@ -58,7 +64,8 @@ object Wake {
         while (true) {
             coroutineContext.ensureActive()
             if (Sounds.inCall) { delay(500); continue }
-            val recognizer = Recognizer(m, 16000f, "[\"oye destino\", \"[unk]\"]")
+            val phrases = phrases()
+            val recognizer = Recognizer(m, 16000f, org.json.JSONArray(phrases + "[unk]").toString())
             val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 12800))
             try {
@@ -70,7 +77,10 @@ object Wake {
                     val n = rec.read(buf, 0, buf.size)
                     check(n > 0) { "El micrófono dejó de responder" }
                     // solo el resultado final: los parciales se activan con demasiada facilidad
-                    if (recognizer.acceptWaveForm(buf, n) && recognizer.result.contains("oye destino")) return@withContext
+                    if (recognizer.acceptWaveForm(buf, n)) {
+                        val heard = org.json.JSONObject(recognizer.result).optString("text")
+                        if (phrases.any { it in heard }) return@withContext
+                    }
                 }
             } finally {
                 runCatching { rec.stop() }
