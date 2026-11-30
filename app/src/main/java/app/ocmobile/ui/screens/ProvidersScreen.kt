@@ -93,6 +93,8 @@ fun ProvidersScreen(nav: Nav) {
                     connected.forEach { p ->
                         SettingsRow(p.name.ifBlank { p.id }, subtitle = "${p.models.size} models", leading = { app.ocmobile.ui.components.Monogram(p.id, p.name.ifBlank { p.id }) }, trailing = {
                             if (p.id == "opencode-go") Chip("Go", color = c.bg, bg = c.text)
+                            // OpenCode's built-in free route has no key to remove: this lets you put your own key on it
+                            if (p.id == "opencode") Txt("Use my key", Modifier.clip(Oc.pill).clickable { connect = all.firstOrNull { it.id == "opencode" } ?: AllProvider("opencode", "OpenCode") }.padding(horizontal = 10.dp, vertical = 12.dp), size = 14.sp, color = c.text)
                             // a quiet text button: the red is saved for the confirmation
                             Txt("Disconnect", Modifier.clip(Oc.pill).clickable { disconnect = p.id }.padding(horizontal = 10.dp, vertical = 12.dp), size = 14.sp, color = c.textDim)
                         })
