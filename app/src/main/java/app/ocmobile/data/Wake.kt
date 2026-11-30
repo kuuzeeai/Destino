@@ -1,0 +1,82 @@
+package app.ocmobile.data
+
+import android.annotation.SuppressLint
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import app.ocmobile.Graph
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.vosk.Model
+import org.vosk.Recognizer
+import java.io.File
+import java.util.zip.ZipInputStream
+import kotlin.coroutines.coroutineContext
+
+/** Espera "Oye Destino" con Vosk, sin internet (salvo la primera descarga del modelo). */
+object Wake {
+    private const val NAME = "vosk-model-small-es-0.42"
+    private var model: Model? = null
+
+    private fun load(): Model {
+        model?.let { return it }
+        val root = Graph.app.filesDir
+        val dir = File(root, NAME)
+        if (!dir.isDirectory) {
+            val tmp = File(root, "vosk-tmp")
+            tmp.deleteRecursively()
+            val req = Request.Builder().url("https://alphacephei.com/vosk/models/$NAME.zip").build()
+            OkHttpClient().newCall(req).execute().use { r ->
+                check(r.isSuccessful) { "No pude descargar el modelo (${r.code})" }
+                ZipInputStream(r.body.byteStream()).use { zip ->
+                    while (true) {
+                        val e = zip.nextEntry ?: break
+                        val f = File(tmp, e.name)
+                        check(f.canonicalPath.startsWith(tmp.canonicalPath + File.separator)) { "Zip no válido" }
+                        if (e.isDirectory) f.mkdirs() else {
+                            f.parentFile?.mkdirs()
+                            f.outputStream().use { zip.copyTo(it) }
+                        }
+                    }
+                }
+            }
+            check(File(tmp, NAME).renameTo(dir)) { "No pude guardar el modelo" }
+            tmp.deleteRecursively()
+        }
+        return Model(dir.absolutePath).also { model = it }
+    }
+
+    /** Vuelve cuando oye la frase. Suelta el micrófono mientras hay una llamada. */
+    @SuppressLint("MissingPermission")
+    suspend fun await(onReady: () -> Unit) = withContext(Dispatchers.IO) {
+        val m = load()
+        withContext(Dispatchers.Main) { onReady() }
+        while (true) {
+            coroutineContext.ensureActive()
+            if (Sounds.inCall) { delay(500); continue }
+            val recognizer = Recognizer(m, 16000f, "[\"oye destino\", \"[unk]\"]")
+            val min = AudioRecord.getMinBufferSize(16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val rec = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, 16000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 12800))
+            try {
+                check(rec.state == AudioRecord.STATE_INITIALIZED) { "No pude abrir el micrófono" }
+                rec.startRecording()
+                val buf = ShortArray(3200)
+                while (!Sounds.inCall) {
+                    coroutineContext.ensureActive()
+                    val n = rec.read(buf, 0, buf.size)
+                    check(n > 0) { "El micrófono dejó de responder" }
+                    // solo el resultado final: los parciales se activan con demasiada facilidad
+                    if (recognizer.acceptWaveForm(buf, n) && recognizer.result.contains("oye destino")) return@withContext
+                }
+            } finally {
+                runCatching { rec.stop() }
+                rec.release()
+                recognizer.close()
+            }
+        }
+    }
+}

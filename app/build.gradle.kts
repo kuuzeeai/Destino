@@ -65,6 +65,8 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.okhttp)
+    implementation("com.alphacephei:vosk-android:0.3.47") { exclude(group = "net.java.dev.jna") }
+    implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation(libs.coil.compose)
     implementation(libs.coil.network)
     implementation(libs.gms.code.scanner)

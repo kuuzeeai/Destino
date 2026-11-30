@@ -30,6 +30,7 @@ import app.ocmobile.ui.theme.screenBackdrop
 @Composable
 fun VoiceScreen(nav: Nav) {
     val prefs = Graph.prefs
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     var dialog by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().screenBackdrop("VoiceScreen1")) {
         TopBar("Voice", left = { IconBtn(Ic.Back, { nav.pop() }) }, serif = true)
@@ -37,6 +38,26 @@ fun VoiceScreen(nav: Nav) {
             SettingsGroup {
                 SettingsRow("Speech language", subtitle = Speech.label(), icon = Ic.Waveform, onClick = { dialog = "lang" })
                 SettingsRow("Reading voice", subtitle = if (prefs.ttsVoice.isBlank()) "The most natural one" else "Picked by you", icon = Ic.Volume, onClick = { dialog = "ttsVoice" })
+            }
+            SectionLabel("Activación")
+            SettingsGroup {
+                SettingsRow("Oye Destino", subtitle = "La primera vez descarga unos 40 MB", icon = Ic.Waveform, trailing = {
+                    OcSwitch(prefs.wakeWord) { on ->
+                        val mic = ctx.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                        if (!on) {
+                            prefs.wakeWord = false
+                            ctx.stopService(android.content.Intent(ctx, BubbleService::class.java))
+                        } else if (!mic) {
+                            android.widget.Toast.makeText(ctx, "Abre una llamada y permite el micrófono", android.widget.Toast.LENGTH_LONG).show()
+                        } else if (!android.provider.Settings.canDrawOverlays(ctx)) {
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName)))
+                        } else {
+                            prefs.wakeWord = true
+                            prefs.wakeReady = false
+                            BubbleService.wake(ctx.applicationContext)
+                        }
+                    }
+                })
             }
             SectionLabel("Groq")
             SettingsGroup {

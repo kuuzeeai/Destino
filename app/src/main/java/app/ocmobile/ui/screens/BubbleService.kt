@@ -26,6 +26,9 @@ import app.ocmobile.data.FishTts
 import app.ocmobile.data.GroqListener
 import app.ocmobile.data.Sounds
 import app.ocmobile.data.Speech
+import app.ocmobile.data.Wake
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,8 @@ class BubbleService : Service() {
     private var ring: RingView? = null
     private var tts: TextToSpeech? = null
     private var session: String? = null
+    private var wake: Job? = null
+    private var talk: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -63,10 +68,10 @@ class BubbleService : Service() {
         startForeground(
             7311,
             Notification.Builder(this, "bubble").setSmallIcon(app.ocmobile.R.drawable.ic_stat)
-                .setContentTitle("Llamada en burbuja").setContentText("Toca para cerrarla")
+                .setContentTitle("Voz de Destino activa").setContentText("Toca para apagarla")
                 .setContentIntent(stop).setOngoing(true).build(),
         )
-        Sounds.inBubble = true
+        running = this
         tts = TextToSpeech(applicationContext) { st ->
             if (st == TextToSpeech.SUCCESS) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
@@ -78,25 +83,66 @@ class BubbleService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null || intent.action == STOP || !android.provider.Settings.canDrawOverlays(this)) {
+            if (intent?.action == STOP) Graph.prefs.wakeWord = false
             stopSelf()
             return START_NOT_STICKY
         }
-        if (ring == null) {
-            session = intent.getStringExtra("session")
-            addRing()
-            listen()
+        if (intent.action == WAKE) {
+            if (ring == null && wake?.isActive != true) waitWake()
+        } else if (ring == null) {
+            show(intent.getStringExtra("session"))
         }
         return START_NOT_STICKY
     }
 
+    private fun waitWake() {
+        wake = scope.launch {
+            try {
+                Wake.await { if (!Graph.prefs.wakeReady) { Graph.prefs.wakeReady = true; toast("Listo: di Oye Destino") } }
+                show(null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                toast(e.message ?: "Falló la palabra de activación")
+                Graph.prefs.wakeWord = false
+                stopSelf()
+            }
+        }
+    }
+
+    private fun show(id: String?) {
+        val old = wake
+        wake = null
+        session = id
+        Sounds.inBubble = true
+        addRing()
+        talk = scope.launch { old?.cancelAndJoin(); listen() }
+    }
+
+    /** Quita la bola; si la activación está encendida, vuelve a esperar la frase. */
+    fun hide() {
+        if (ring == null) return
+        talk?.cancel()
+        listener.cancel()
+        FishTts.stop()
+        tts?.stop()
+        removeRing()
+        if (Graph.prefs.wakeWord) waitWake() else stopSelf()
+    }
+
+    private fun removeRing() {
+        ring?.let { getSystemService(WindowManager::class.java).removeView(it) }
+        ring = null
+        Sounds.inBubble = false
+    }
+
     override fun onDestroy() {
+        running = null
         scope.cancel()
         listener.cancel()
         FishTts.stop()
         tts?.stop(); tts?.shutdown()
-        ring?.let { getSystemService(WindowManager::class.java).removeView(it) }
-        ring = null
-        Sounds.inBubble = false
+        removeRing()
         super.onDestroy()
     }
 
@@ -113,14 +159,14 @@ class BubbleService : Service() {
             scope,
             onLevel = { v -> ring?.level = v },
             onTranscribing = { stage(Stage.Thinking) },
-            onText = { t -> if (t.isBlank()) { stage(Stage.Idle) } else ask(t) },
+            onText = { t -> if (t.isNotBlank()) ask(t) else if (Graph.prefs.wakeWord) hide() else stage(Stage.Idle) },
             onError = { fail(it) },
         )
     }
 
     private fun ask(text: String) {
         stage(Stage.Thinking)
-        scope.launch {
+        talk = scope.launch {
             try {
                 val id = session ?: Graph.chats.createSession(CHAT_DIR.also { if (!Graph.devices.isRemote) Graph.paths.host(it).mkdirs() }).id.also { session = it }
                 val chat = Graph.chats.chat(id)
@@ -172,13 +218,18 @@ class BubbleService : Service() {
         val size = (68 * resources.displayMetrics.density).toInt()
         val lp = WindowManager.LayoutParams(
             size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.START; x = 40; y = 400 }
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            val screen = resources.displayMetrics
+            x = (screen.widthPixels * 0.887f).toInt() - size / 2
+            y = (screen.heightPixels * 0.287f).toInt() - size / 2
+        }
         val view = RingView(this)
         val slop = ViewConfiguration.get(this).scaledTouchSlop
         var downX = 0f; var downY = 0f; var startX = 0; var startY = 0
         var moved = false
-        val close = Runnable { toast("Burbuja cerrada"); stopSelf() }
+        val close = Runnable { toast("Burbuja cerrada"); hide() }
         view.setOnTouchListener { v, e ->
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -204,6 +255,12 @@ class BubbleService : Service() {
 
     companion object {
         private const val STOP = "app.ocmobile.bubble.STOP"
+        private const val WAKE = "app.ocmobile.bubble.WAKE"
+        var running: BubbleService? = null
+            private set
+        fun wake(ctx: Context) {
+            ctx.startForegroundService(Intent(ctx, BubbleService::class.java).setAction(WAKE))
+        }
         fun start(ctx: Context, session: String?) {
             ctx.startForegroundService(Intent(ctx, BubbleService::class.java).putExtra("session", session))
         }

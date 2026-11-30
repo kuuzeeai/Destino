@@ -161,6 +161,8 @@ class Prefs(ctx: Context) {
     var fishKey by str("fish_key", "")
     /** Clave de Groq para transcribir las llamadas. */
     var groqKey by str("groq_key", "")
+    var wakeWord by bool("wake_word", false)
+    var wakeReady by bool("wake_ready", false)
     var fishVoice by str("fish_voice", "")
     var fishModel by str("fish_model", "")
     /** Dónde usa Fish Audio: lecturas de respuestas y llamadas (modo de voz). */

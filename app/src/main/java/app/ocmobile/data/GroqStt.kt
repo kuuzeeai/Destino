@@ -83,6 +83,7 @@ class GroqListener {
             var run = 0
             var silence = 0
             var started = false
+            var waited = 0
             while (!finishNow) {
                 ensureActive()
                 val n = rec.read(frame, 0, FRAME)
@@ -91,13 +92,14 @@ class GroqListener {
                 for (i in 0 until n) sum += frame[i].toDouble() * frame[i]
                 val rms = sqrt(sum / n)
                 noise = if (noise < 0) rms.coerceIn(30.0, 600.0) else minOf(maxOf(rms, 30.0), noise * 1.02)
-                val loud = rms > maxOf(noise * 3, 350.0)
+                val loud = rms > maxOf(noise * 3.5, 450.0)
                 onLevel((rms / 4000).toFloat().coerceIn(0f, 1f))
 
                 val bytes = ByteArray(n * 2)
                 ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(frame, 0, n)
 
                 if (!started) {
+                    if (++waited >= 150) break // 15 s sin voz
                     before.addLast(bytes)
                     if (before.size > 6) before.removeFirst()
                     run = if (loud) run + 1 else 0
@@ -112,7 +114,7 @@ class GroqListener {
                     if (loud) { voiced++; silence = 0 } else silence++
                     // 1,2 s de silencio cierra la frase; máximo 30 s
                     if (silence >= 12 || total >= 300) {
-                        if (voiced >= 3) break
+                        if (voiced >= 5) break
                         out.reset(); before.clear()
                         started = false; run = 0; silence = 0; total = 0; voiced = 0
                     }
@@ -139,7 +141,7 @@ class GroqListener {
             .addFormDataPart("file", "voz.wav", audio.toRequestBody("audio/wav".toMediaType()))
             .addFormDataPart("model", "whisper-large-v3-turbo")
             .addFormDataPart("language", Speech.tag().substringBefore('-').lowercase())
-            .addFormDataPart("response_format", "json")
+            .addFormDataPart("response_format", "verbose_json")
             .addFormDataPart("temperature", "0")
             .build()
         val req = Request.Builder().url("https://api.groq.com/openai/v1/audio/transcriptions")
@@ -153,8 +155,23 @@ class GroqListener {
                     else -> "Groq falló (código ${r.code})."
                 },
             )
-            return JSONObject(r.body.string()).optString("text").trim()
+            return clean(JSONObject(r.body.string()))
         }
+    }
+
+    /** Whisper inventa frases con ruido: se descartan los trozos dudosos y las muletillas de YouTube. */
+    private fun clean(json: JSONObject): String {
+        val parts = json.optJSONArray("segments") ?: return ""
+        val text = (0 until parts.length()).map { parts.getJSONObject(it) }
+            .filter {
+                val noSpeech = it.optDouble("no_speech_prob", 0.0)
+                val logprob = it.optDouble("avg_logprob", 0.0)
+                logprob > -1.0 && !(noSpeech > 0.5 && logprob < -0.5)
+            }
+            .joinToString("") { it.optString("text") }.trim()
+        val low = text.lowercase()
+        val fake = listOf("suscríbete", "suscribete al canal", "subtítulos realizados", "amara.org", "gracias por ver")
+        return if (text.length < 80 && fake.any { it in low }) "" else text
     }
 
     private companion object {

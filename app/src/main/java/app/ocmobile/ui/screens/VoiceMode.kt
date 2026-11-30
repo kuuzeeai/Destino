@@ -160,7 +160,7 @@ fun VoiceMode(sessionId: String?, forceCloud: Boolean = false, onClose: (String?
 
     DisposableEffect(Unit) {
         app.ocmobile.data.Sounds.inCall = true
-        ctx.stopService(Intent(ctx, BubbleService::class.java))
+        BubbleService.running?.hide()
         tts = TextToSpeech(ctx.applicationContext) { st ->
             if (st == TextToSpeech.SUCCESS) tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) {}
